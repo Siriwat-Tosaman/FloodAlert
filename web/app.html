@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0b5ed7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>FloodAlert</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/common.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="phone">
+  <header><span>🌊 FloodAlert</span><span id="conn">● โหมดจำลอง</span></header>
+  <main>
+    <!-- หน้าหลัก -->
+    <div class="scr on" id="s-home">
+      <div class="gauge" id="gauge"><div><span><b id="lvl">0.0</b><br>cm</span></div></div>
+      <div class="st ok" id="st">🟢 ปกติ</div>
+      <div class="box">
+        <div class="row"><span>อัตราน้ำขึ้น</span><b id="rate">0 cm/นาที</b></div>
+        <div class="row"><span>อัปเดตล่าสุด</span><b id="upd">-</b></div>
+      </div>
+      <div class="box" id="demo"><b>🎮 จำลองระดับน้ำ</b>
+        <input type="range" id="sl" min="0" max="40" step="0.5" value="0">
+        <button class="btn" id="simBtn">▶ จำลองน้ำท่วมฉับพลัน</button>
+      </div>
+    </div>
+    <!-- กราฟ -->
+    <div class="scr" id="s-graph"><h3>กราฟระดับน้ำ</h3><div class="box"><canvas id="chart" height="260"></canvas></div></div>
+    <!-- แจ้งเตือน -->
+    <div class="scr" id="s-alert"><h3>การแจ้งเตือน</h3>
+      <button class="btn" id="notiBtn">🔔 เปิดการแจ้งเตือน</button><br><br>
+      <div id="log"></div>
+    </div>
+    <!-- ตั้งค่า -->
+    <div class="scr" id="s-set"><h3>ตั้งค่า</h3><div class="box">
+      <label>โหมด</label><select id="iMode"><option value="demo">จำลอง</option><option value="live">เชื่อมต่อ ESP32</option></select>
+      <label>IP ของ ESP32</label><input id="iIp" placeholder="192.168.1.50">
+      <label>ความสูงเซนเซอร์ (cm)</label><input type="number" id="iH">
+      <label>ระดับเฝ้าระวัง (cm)</label><input type="number" id="iW">
+      <label>ระดับอันตราย (cm)</label><input type="number" id="iD">
+      <button class="btn" id="saveBtn">💾 บันทึก</button>
+    </div></div>
+  </main>
+  <nav>
+    <button class="on" data-s="home"><span>🏠</span>หน้าหลัก</button>
+    <button data-s="graph"><span>📈</span>กราฟ</button>
+    <button data-s="alert"><span>🔔</span>แจ้งเตือน</button>
+    <button data-s="set"><span>⚙️</span>ตั้งค่า</button>
+  </nav>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/config.js"></script>
+<script src="js/flood-core.js"></script>
+<script src="js/simulator.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/app-main.js"></script>
+</body>
+</html>

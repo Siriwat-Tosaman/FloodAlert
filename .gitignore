@@ -1,0 +1,35 @@
+# ระบบปฏิบัติการ
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# โปรแกรมแก้ไขโค้ด
+.vscode/
+.idea/
+*.swp
+
+# Arduino / ESP32 / PlatformIO (ไฟล์ที่ถูกสร้างตอนคอมไพล์)
+build/
+.pio/
+*.elf
+*.bin
+*.hex
+*.eep
+*.lst
+
+# Node.js (เผื่อเพิ่มเครื่องมือภายหลัง)
+node_modules/
+
+# ความลับและค่าเฉพาะเครื่อง (อย่าเอารหัส WiFi ขึ้น GitHub)
+.env
+.env.*
+secrets.h
+*.local
+
+# ไฟล์ชั่วคราว
+*.log
+*.tmp
+*.bak
+
+# ไฟล์ zip ที่แพ็กไว้แจกจ่าย
+*.zip
