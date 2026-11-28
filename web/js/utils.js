@@ -1,6 +1,6 @@
 // ฟังก์ชันช่วยที่ใช้ทั่วทั้งโปรเจกต์
-const $  = id  => document.getElementById(id);
-const $ = sel => document.querySelectorAll(sel);
+// $('id') ดึง element เดียวด้วย id   |   $('.class') หรือ $('nav a') ดึงหลาย element ด้วย selector
+const $ = s => /[.#\s\[>:]/.test(s) ? document.querySelectorAll(s) : document.getElementById(s);
 const fmtTime = d => d.toLocaleTimeString('th-TH');
 
 function downloadCSV(filename, rows) {

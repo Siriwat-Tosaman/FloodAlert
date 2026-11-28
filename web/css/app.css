@@ -1,5 +1,5 @@
 body{background:#cbd5e1;display:flex;justify-content:center}
-.phone{width:100%;max-width:400px;height:100vh;background:#f8fafc;display:flex;flex-direction:column}
+.phone{width:100%;max-width:400px;height:100vh;height:100dvh;background:#f8fafc;display:flex;flex-direction:column}
 @media(min-width:500px){body{padding:20px}.phone{height:800px;border:10px solid #111;border-radius:40px;overflow:hidden}}
 header{background:var(--b);color:#fff;padding:18px 20px;font-weight:600;display:flex;justify-content:space-between}
 #conn{font-size:.8rem;font-weight:400}

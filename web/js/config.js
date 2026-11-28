@@ -6,7 +6,7 @@ const Config = {
     try { return { ...this.defaults, ...JSON.parse(localStorage.getItem(this.KEY) || '{}') }; }
     catch { return { ...this.defaults }; }
   },
-  save(cfg) { localStorage.setItem(this.KEY, JSON.stringify(cfg)); }
+  save(cfg) { try { localStorage.setItem(this.KEY, JSON.stringify(cfg)); } catch {} }   // บางเบราว์เซอร์ (โหมดส่วนตัว) เขียนไม่ได้
 };
 
 // ฟอร์มตั้งค่า (ทั้ง 2 หน้าใช้ id เดียวกัน: iMode, iIp, iH, iW, iD)

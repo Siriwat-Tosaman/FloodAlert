@@ -1,5 +1,6 @@
 // สร้างกราฟระดับน้ำพร้อมเส้นเกณฑ์เตือน
 function createLevelChart(canvas, maxPoints = 90) {
+  if (typeof Chart === 'undefined') return { update() {} };   // ไม่มีไลบรารีกราฟ ให้ส่วนอื่นยังทำงานต่อได้
   const chart = new Chart(canvas, {
     type: 'line',
     data: { labels: [], datasets: [

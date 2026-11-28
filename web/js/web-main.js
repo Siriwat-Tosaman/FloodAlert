@@ -1,6 +1,7 @@
 // ---------- เปลี่ยนหน้า ----------
 function route() {
-  const p = location.hash.slice(1) || 'home';
+  const ids = [...$('.page')].map(e => e.id), h = location.hash.slice(1);
+  const p = ids.includes(h) ? h : 'home';   // hash ที่ไม่รู้จักให้กลับหน้าแรก
   $('.page').forEach(e => e.classList.toggle('on', e.id === p));
   $('nav a').forEach(a => a.classList.toggle('on', a.dataset.p === p));
 }
@@ -15,10 +16,10 @@ function renderLog() {
 }
 
 Flood.onUpdate(({ changed }) => {
-  const s = Flood.status, c = Flood.cfg;
-  $('.sLvl').forEach(e => e.textContent = Flood.level.toFixed(1));
+  const s = Flood.status, c = Flood.cfg, special = Flood.isSpecial();
+  $('.sLvl').forEach(e => e.textContent = special ? '--' : Flood.level.toFixed(1));
   $('.sBadge').forEach(e => { e.className = 'badge sBadge ' + s; e.textContent = Flood.TXT[s]; });
-  $('water').style.height = Math.min(Flood.level / c.H * 100, 100) + '%';
+  $('water').style.height = special ? '0%' : Math.min(Flood.level / c.H * 100, 100) + '%';
   $('mW').style.bottom = c.W / c.H * 100 + '%';
   $('mD').style.bottom = c.D / c.H * 100 + '%';
   $('.led').forEach((e, i) => e.classList.toggle('lit', ['ok', 'warn', 'danger'][i] === s));
@@ -44,7 +45,7 @@ $('csvBtn').onclick = () => downloadCSV('water-level.csv',
 // ---------- เริ่มทำงาน ----------
 SettingsForm.fill(Flood.cfg);
 route();
-Flood.setLevel(0);
+Flood.cfg.mode === 'live' ? Flood.setState('unknown') : Flood.setLevel(0);   // โหมดจริง: ยังไม่มีข้อมูลจนกว่าบอร์ดจะตอบ
 Flood.start(ok => {
   graph.update();
   $('rate').textContent = Flood.rate().toFixed(1);

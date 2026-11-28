@@ -7,8 +7,11 @@ $('nav button').forEach(b => b.onclick = () => {
 // ---------- การแจ้งเตือน (สั่น + เด้งบนหน้าจอ) ----------
 function notify(s) {
   if (navigator.vibrate) navigator.vibrate(s === 'danger' ? [500, 200, 500, 200, 500] : [300]);
-  if ('Notification' in window && Notification.permission === 'granted')
-    new Notification('FloodAlert: ' + Flood.TXT[s], { body: 'ระดับน้ำ ' + Flood.level.toFixed(1) + ' cm' });
+  if ('Notification' in window && Notification.permission === 'granted') {
+    const body = s === 'fault' ? 'ตรวจสอบเซนเซอร์' : 'ระดับน้ำ ' + Flood.level.toFixed(1) + ' cm';
+    try { new Notification('FloodAlert: ' + Flood.TXT[s], { body }); }
+    catch (e) { /* Chrome บน Android ใช้ new Notification ไม่ได้ ข้ามไป ยังมีการสั่นและรายการแจ้งเตือนในแอป */ }
+  }
 }
 $('notiBtn').onclick = () => {
   if (!('Notification' in window)) return $('notiBtn').textContent = '❌ เครื่องนี้ไม่รองรับ';
@@ -26,9 +29,9 @@ function renderLog() {
 }
 
 Flood.onUpdate(({ changed, prev }) => {
-  const s = Flood.status, c = Flood.cfg, g = $('gauge');
-  $('lvl').textContent = Flood.level.toFixed(1);
-  g.style.setProperty('--p', Math.min(Flood.level / c.H * 100, 100));
+  const s = Flood.status, c = Flood.cfg, g = $('gauge'), special = Flood.isSpecial();
+  $('lvl').textContent = special ? '--' : Flood.level.toFixed(1);
+  g.style.setProperty('--p', special ? 0 : Math.min(Flood.level / c.H * 100, 100));
   g.style.setProperty('--c', Flood.COLOR[s]);
   $('st').className = 'st ' + s;
   $('st').textContent = Flood.TXT[s];
@@ -50,7 +53,7 @@ $('saveBtn').onclick = () => {
 
 // ---------- เริ่มทำงาน ----------
 SettingsForm.fill(Flood.cfg);
-Flood.setLevel(0);
+Flood.cfg.mode === 'live' ? Flood.setState('unknown') : Flood.setLevel(0);   // โหมดจริง: ยังไม่มีข้อมูลจนกว่าบอร์ดจะตอบ
 Flood.start(ok => {
   graph.update();
   $('rate').textContent = Flood.rate().toFixed(1) + ' cm/นาที';

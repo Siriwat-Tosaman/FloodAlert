@@ -3,6 +3,7 @@
 #include "alarm.h"
 
 static bool beepState = false;
+static int tickCount = 0;
 
 WaterStatus statusOf(float level) {
   if (level >= settings.D) return STATUS_DANGER;
@@ -11,7 +12,7 @@ WaterStatus statusOf(float level) {
 }
 
 const char* statusName(WaterStatus s) {
-  return s == STATUS_DANGER ? "danger" : s == STATUS_WARN ? "warn" : "ok";
+  return s == STATUS_ERROR ? "error" : s == STATUS_DANGER ? "danger" : s == STATUS_WARN ? "warn" : "ok";
 }
 
 void alarmBegin() {
@@ -20,6 +21,13 @@ void alarmBegin() {
 }
 
 void alarmUpdate(WaterStatus s) {
+  tickCount++;
+  if (s == STATUS_ERROR) {                                  // เซนเซอร์ผิดปกติ: ไฟทั้ง 3 ดวงกะพริบ + บี๊บสั้นๆ ทุก ~4 วินาที
+    bool on = tickCount % 2;
+    digitalWrite(PIN_LED_G, on); digitalWrite(PIN_LED_Y, on); digitalWrite(PIN_LED_R, on);
+    digitalWrite(PIN_BUZZER, tickCount % 8 == 0);
+    return;
+  }
   digitalWrite(PIN_LED_G, s == STATUS_OK);
   digitalWrite(PIN_LED_Y, s == STATUS_WARN);
   digitalWrite(PIN_LED_R, s == STATUS_DANGER);

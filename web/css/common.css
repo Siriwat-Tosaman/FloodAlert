@@ -4,6 +4,8 @@ body{font-family:Prompt,sans-serif;color:var(--d)}
 .ok{background:var(--ok)}
 .warn{background:var(--warn)}
 .danger{background:var(--danger);animation:blink 1s infinite}
+.unknown{background:#64748b}
+.fault{background:#7c3aed}
 @keyframes blink{50%{opacity:.6}}
 .btn{background:var(--b);color:#fff;border:0;padding:10px 22px;border-radius:10px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
 label{display:block;margin:12px 0 4px}

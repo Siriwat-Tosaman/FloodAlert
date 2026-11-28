@@ -18,8 +18,10 @@
 #define DEFAULT_D 20.0f   // ระดับอันตราย
 
 #define READ_INTERVAL_MS   500
+#define SENSOR_FAULT_LIMIT 3      // อ่านเซนเซอร์ไม่ได้ติดต่อกันกี่ครั้งจึงถือว่าผิดปกติ
 #define SOUND_SPEED_CM_US  0.0343f   // 343 m/s
 
 struct Settings { float H; float W; float D; };
 extern Settings settings;
 extern float waterLevel;
+extern bool sensorFault;

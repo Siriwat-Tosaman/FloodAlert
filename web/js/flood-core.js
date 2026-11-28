@@ -1,30 +1,47 @@
 // หัวใจของระบบ: เก็บระดับน้ำ คำนวณสถานะ บันทึกประวัติ และดึงข้อมูลจาก ESP32
+// สถานะปกติ: ok / warn / danger
+// สถานะพิเศษ (ไม่มีค่าระดับน้ำ): unknown = ไม่มีข้อมูล (ยังไม่เชื่อมต่อ/ออฟไลน์), fault = เซนเซอร์ผิดปกติ
 const Flood = {
   cfg: Config.load(),
   level: 0, status: null,
-  hist: [],   // ข้อมูลสำหรับกราฟ {t, v}
-  log: [],    // ประวัติการเปลี่ยนสถานะ {t, level, s}
+  fails: 0,    // จำนวนครั้งที่ดึงข้อมูลล้มเหลวติดต่อกัน
+  hist: [],    // ข้อมูลสำหรับกราฟ {t, v}
+  log: [],     // ประวัติการเปลี่ยนสถานะ {t, level, s}
   listeners: [],
 
-  TXT:   { ok: '🟢 ปกติ', warn: '🟡 เฝ้าระวัง', danger: '🔴 อันตราย! อพยพ' },
-  COLOR: { ok: '#16a34a', warn: '#eab308', danger: '#dc2626' },
-  RANK:  { ok: 0, warn: 1, danger: 2 },
+  TXT:   { ok: '🟢 ปกติ', warn: '🟡 เฝ้าระวัง', danger: '🔴 อันตราย! อพยพ', unknown: '⚪ ไม่มีข้อมูล', fault: '🟣 เซนเซอร์ผิดปกติ' },
+  COLOR: { ok: '#16a34a', warn: '#eab308', danger: '#dc2626', unknown: '#64748b', fault: '#7c3aed' },
+  RANK:  { ok: 0, unknown: 0, warn: 1, fault: 1, danger: 2 },
+  FAIL_LIMIT: 3,   // ดึงข้อมูลไม่ได้ติดต่อกันกี่ครั้งจึงถือว่าไม่มีข้อมูล
 
   statusOf(l) { const c = this.cfg; return l >= c.D ? 'danger' : l >= c.W ? 'warn' : 'ok'; },
+  isSpecial() { return this.status === 'unknown' || this.status === 'fault'; },
   onUpdate(fn) { this.listeners.push(fn); },
+  // ให้ผู้ฟังแต่ละตัวพังได้โดยไม่ลากตัวอื่นและการดึงข้อมูลพังตามไปด้วย
+  emit(info) { this.listeners.forEach(fn => { try { fn(info); } catch (e) { console.error(e); } }); },
 
   setLevel(l) {
-    this.level = Math.max(0, +l);
+    const v = Number(l);
+    if (!Number.isFinite(v)) return;            // ข้ามค่าที่ไม่ใช่ตัวเลข ไม่ให้กลายเป็น NaN
+    this.level = Math.max(0, v);
     const prev = this.status, s = this.statusOf(this.level), changed = s !== prev;
     if (changed) {
       this.status = s;
       this.log.unshift({ t: new Date(), level: this.level, s });
       if (this.log.length > 50) this.log.pop();
     }
-    this.listeners.forEach(fn => fn({ changed, prev }));
+    this.emit({ changed, prev });
+  },
+
+  // สถานะพิเศษ ไม่บันทึกลง log และไม่ใช้ค่าระดับน้ำ
+  setState(s) {
+    const prev = this.status, changed = s !== prev;
+    this.status = s;
+    this.emit({ changed, prev });
   },
 
   record() {
+    if (this.isSpecial()) return;               // ไม่บันทึกค่าเก่าซ้ำลงกราฟตอนไม่มีข้อมูล
     this.hist.push({ t: new Date(), v: this.level });
     if (this.hist.length > 90) this.hist.shift();
   },
@@ -37,23 +54,42 @@ const Flood = {
     return min ? (last.v - old.v) / min : 0;
   },
 
+  timeoutSignal(ms) {
+    if (AbortSignal.timeout) return AbortSignal.timeout(ms);
+    const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal;   // เบราว์เซอร์รุ่นเก่า
+  },
+
   async poll() {
     if (this.cfg.mode !== 'live') return true;
     try {
-      const r = await fetch(`http://${this.cfg.ip}/api`, { signal: AbortSignal.timeout(1500) });
+      const r = await fetch(`http://${this.cfg.ip}/api`, { signal: this.timeoutSignal(1500) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
       const d = await r.json();
-      this.setLevel(d.level);
+      this.fails = 0;
+      if (d.status === 'error' || d.level == null) { this.setState('fault'); return true; }  // บอร์ดตอบได้ แต่เซนเซอร์เสีย
+      const v = Number(d.level);
+      if (!Number.isFinite(v)) throw new Error('ข้อมูลไม่ถูกต้อง');
+      this.setLevel(v);
       return true;
-    } catch { return false; }
+    } catch {
+      if (++this.fails >= this.FAIL_LIMIT && this.status !== 'unknown') this.setState('unknown');
+      return false;
+    }
   },
 
   saveConfig(c) {
+    const modeChanged = c.mode !== this.cfg.mode;
     Object.assign(this.cfg, c);
     Config.save(this.cfg);
+    Simulator.stop();                           // หยุดการจำลองที่ค้างอยู่ ไม่ให้ทับข้อมูลจริง
+    this.fails = 0;
     if (c.mode === 'live')
       fetch(`http://${c.ip}/set?h=${c.H}&w=${c.W}&d=${c.D}`).catch(() => {});
-    this.status = null;          // คำนวณสถานะใหม่ตามเกณฑ์ใหม่
-    this.setLevel(this.level);
+    if (modeChanged) {
+      if (c.mode === 'live') this.setState('unknown');   // รอข้อมูลจริงจากบอร์ด
+      else this.setLevel(this.level);
+    } else if (this.isSpecial()) this.emit({ changed: false, prev: this.status });
+    else this.setLevel(this.level);             // คำนวณใหม่ตามเกณฑ์ใหม่ (บันทึก log เฉพาะเมื่อสถานะเปลี่ยนจริง)
   },
 
   start(onTick) {

@@ -1,5 +1,5 @@
 #pragma once
-enum WaterStatus { STATUS_OK, STATUS_WARN, STATUS_DANGER };
+enum WaterStatus { STATUS_OK, STATUS_WARN, STATUS_DANGER, STATUS_ERROR };  // ERROR = เซนเซอร์ผิดปกติ
 
 WaterStatus statusOf(float level);
 const char* statusName(WaterStatus s);
