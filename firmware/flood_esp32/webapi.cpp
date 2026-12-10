@@ -1,7 +1,9 @@
 #include <WiFi.h>
 #include <WebServer.h>
+#include <ESPmDNS.h>
 #include "config.h"
 #include "alarm.h"
+#include "store.h"
 #include "webapi.h"
 
 static WebServer server(80);
@@ -10,14 +12,22 @@ static bool wasConnected = false;
 
 static void cors() { server.sendHeader("Access-Control-Allow-Origin", "*"); }
 
-// GET /api  →  {"level":12.3,"status":"warn","h":60.0,"w":10.0,"d":20.0}
+// สถานะที่ใช้รายงาน ต้องคิดเหมือนกับที่ใช้สั่งไฟ/บัซเซอร์ใน loop()
+static WaterStatus currentStatus() {
+  if (sensorFault) return STATUS_ERROR;
+  WaterStatus s = statusOf(waterLevel);
+  if (s == STATUS_OK && riseCmPerMin >= RATE_ALERT_CM_PER_MIN) s = STATUS_WARN;
+  return s;
+}
+
+// GET /api  →  {"level":12.3,"status":"warn","rate":1.4,"h":60.0,"w":10.0,"d":20.0}
 // เซนเซอร์ผิดปกติ →  {"level":null,"status":"error",...}
 static void handleApi() {
   cors();
   String level  = sensorFault ? String("null") : String(waterLevel, 1);
-  WaterStatus s = sensorFault ? STATUS_ERROR : statusOf(waterLevel);
   String json = "{\"level\":" + level +
-                ",\"status\":\"" + statusName(s) + "\"" +
+                ",\"status\":\"" + statusName(currentStatus()) + "\"" +
+                ",\"rate\":" + String(riseCmPerMin, 1) +
                 ",\"h\":" + String(settings.H, 1) +
                 ",\"w\":" + String(settings.W, 1) +
                 ",\"d\":" + String(settings.D, 1) + "}";
@@ -32,6 +42,7 @@ static void handleSet() {
   float d = server.hasArg("d") ? server.arg("d").toFloat() : settings.D;
   if (!(w > 0 && w < d && d < h)) { server.send(400, "text/plain", "INVALID"); return; }
   settings.H = h; settings.W = w; settings.D = d;
+  settingsSave();                 // เก็บลง NVS ค่าจะอยู่ต่อหลังรีสตาร์ต
   server.send(200, "text/plain", "OK");
 }
 
@@ -48,7 +59,12 @@ void webLoop() {
   bool now = WiFi.status() == WL_CONNECTED;
   if (now && !wasConnected) {
     Serial.print("Connected! IP: "); Serial.println(WiFi.localIP());  // นำไปกรอกในหน้าตั้งค่า
-    if (!serverStarted) { server.begin(); serverStarted = true; }
+    if (!serverStarted) {
+      server.begin();
+      serverStarted = true;
+      // เปิดให้เข้าถึงด้วยชื่อเครื่องได้ ไม่ต้องจำ IP ที่เปลี่ยนทุกครั้งที่ router แจกใหม่
+      if (MDNS.begin("floodalert")) Serial.println("mDNS: http://floodalert.local");
+    }
   }
   wasConnected = now;
   if (serverStarted) server.handleClient();

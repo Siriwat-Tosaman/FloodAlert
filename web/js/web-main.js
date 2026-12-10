@@ -40,7 +40,8 @@ $('saveBtn').onclick = () => {
 };
 
 $('csvBtn').onclick = () => downloadCSV('water-level.csv',
-  [['time', 'level_cm'], ...Flood.hist.map(h => [fmtTime(h.t), h.v.toFixed(1)])]);
+  [['date', 'time', 'level_cm'],
+   ...Flood.hist.map(h => [h.t.toLocaleDateString('th-TH'), fmtTime(h.t), h.v.toFixed(1)])]);
 
 // ---------- เริ่มทำงาน ----------
 SettingsForm.fill(Flood.cfg);
@@ -48,7 +49,7 @@ route();
 Flood.cfg.mode === 'live' ? Flood.setState('unknown') : Flood.setLevel(0);   // โหมดจริง: ยังไม่มีข้อมูลจนกว่าบอร์ดจะตอบ
 Flood.start(ok => {
   graph.update();
-  $('rate').textContent = Flood.rate().toFixed(1);
+  $('rate').textContent = Flood.rateValue().toFixed(1);
   $('upd').textContent = fmtTime(new Date());
   const c = Flood.cfg;
   $('modeTxt').textContent = c.mode === 'demo' ? 'จำลอง'

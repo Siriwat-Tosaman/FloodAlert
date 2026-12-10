@@ -20,7 +20,7 @@ $('notiBtn').onclick = () => {
 };
 
 // ---------- แสดงผล ----------
-const graph = createLevelChart($('chart'), 60);
+const graph = createLevelChart($('chart'), 120);
 
 function renderLog() {
   $('log').innerHTML = Flood.log.map(x =>
@@ -56,7 +56,7 @@ SettingsForm.fill(Flood.cfg);
 Flood.cfg.mode === 'live' ? Flood.setState('unknown') : Flood.setLevel(0);   // โหมดจริง: ยังไม่มีข้อมูลจนกว่าบอร์ดจะตอบ
 Flood.start(ok => {
   graph.update();
-  $('rate').textContent = Flood.rate().toFixed(1) + ' cm/นาที';
+  $('rate').textContent = Flood.rateValue().toFixed(1) + ' cm/นาที';
   $('upd').textContent = fmtTime(new Date());
   $('conn').textContent = Flood.cfg.mode === 'demo' ? '● โหมดจำลอง'
     : ok ? '● ' + Flood.cfg.ip : '⚠️ ออฟไลน์';

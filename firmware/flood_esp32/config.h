@@ -21,7 +21,17 @@
 #define SENSOR_FAULT_LIMIT 3      // อ่านเซนเซอร์ไม่ได้ติดต่อกันกี่ครั้งจึงถือว่าผิดปกติ
 #define SOUND_SPEED_CM_US  0.0343f   // 343 m/s
 
+// ===== การกรองค่าที่วัดได้ =====
+#define SENSOR_MIN_CM      20.0f    // ต่ำกว่านี้อยู่ใน blind zone (JSN-SR04T ~20-25 cm)
+#define SENSOR_MAX_CM     400.0f    // เกินนี้เกินสเปกเซนเซอร์
+#define LEVEL_STEP_MAX     30.0f    // น้ำเปลี่ยนเกิน 30 cm ในรอบเดียว ถือว่าค่าสงสัย ต้องยืนยันซ้ำ
+
+// ===== เตือนน้ำขึ้นเร็ว =====
+#define RATE_WINDOW_MS        60000UL   // คำนวณอัตราการขึ้นย้อนหลัง 60 วินาที
+#define RATE_ALERT_CM_PER_MIN 10.0f     // ขึ้นเร็วตั้งแต่ 10 cm/นาที ให้ยกระดับเป็นเฝ้าระวังทันที
+
 struct Settings { float H; float W; float D; };
 extern Settings settings;
 extern float waterLevel;
+extern float riseCmPerMin;   // อัตราการขึ้นของน้ำ (cm/นาที) ล่าสุด
 extern bool sensorFault;
