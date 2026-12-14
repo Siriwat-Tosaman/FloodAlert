@@ -10,14 +10,14 @@ const Flood = {
   // status = สถานะปัจจุบัน: ok / warn / danger / unknown / fault (null ก่อนมีข้อมูลแรก)
   cfg: Config.load(),
   level: 0, status: null,
-  fails: 0,    // จำนวนครั้งที่ดึงข้อมูลล้มเหลวติดต่อกัน
-  hist: [],    // ข้อมูลสำหรับกราฟ {t, v}
+  fails: 0,          // จำนวนครั้งที่ดึงข้อมูลล้มเหลวติดต่อกัน
+  hist: [],          // ข้อมูลสำหรับกราฟ {t, v}
   boardRate: null,   // อัตราการขึ้นที่บอร์ดคำนวณ (โหมดเชื่อมต่อจริง)
-  log: [],     // ประวัติการเปลี่ยนสถานะ {t, level, s}
+  log: [],           // ประวัติการเปลี่ยนสถานะ {t, level, s}
   listeners: [],
 
   // ข้อความ สี และลำดับความรุนแรงของแต่ละสถานะ
-  // RANK ใช้เทียบว่า "สถานะแย่ลง" หรือไม่ (ok/unknown = 0, warn/fault = 1, danger = 2) ใช้ตัดสินใจแจ้งเตือนในแอป
+  // RANK ใช้เทียบว่า "สถานะแย่ลง" หรือไม่ (ok/unknown = 0, warn = 1, fault/danger = 2) ใช้ตัดสินใจแจ้งเตือนในแอป
   TXT:   { ok: '🟢 ปกติ', warn: '🟡 เฝ้าระวัง', danger: '🔴 อันตราย! อพยพ', unknown: '⚪ ไม่มีข้อมูล', fault: '🟣 เซนเซอร์ผิดปกติ' },
   COLOR: { ok: '#16a34a', warn: '#eab308', danger: '#dc2626', unknown: '#64748b', fault: '#7c3aed' },
   RANK:  { ok: 0, unknown: 0, warn: 1, fault: 2, danger: 2 },   // fault ต้องแจ้งเตือนได้เท่ากับ danger
@@ -32,13 +32,9 @@ const Flood = {
   // ให้ผู้ฟังแต่ละตัวพังได้โดยไม่ลากตัวอื่นและการดึงข้อมูลพังตามไปด้วย
   emit(info) { this.listeners.forEach(fn => { try { fn(info); } catch (e) { console.error(e); } }); },
 
-<<<<<<< HEAD
   // รับระดับน้ำใหม่ (ซม.) จากตัวจำลองหรือบอร์ดจริง: คำนวณสถานะ, บันทึกลง log เมื่อสถานะเปลี่ยน, แล้วแจ้งผู้ฟังทุกตัว
-  // log เก็บสูงสุด 50 รายการล่าสุด
-  setLevel(l) {
-=======
+  // รองรับ statusOverride จากบอร์ดจริง (กรณีบอร์ดสั่งเฝ้าระวังจากอัตราน้ำขึ้นเร็ว) และเก็บ log สูงสุด 50 รายการล่าสุด
   setLevel(l, statusOverride) {
->>>>>>> aa445544418533b5e97eaedde01115dd7c31ce16
     const v = Number(l);
     if (!Number.isFinite(v)) return;            // ข้ามค่าที่ไม่ใช่ตัวเลข ไม่ให้กลายเป็น NaN
     this.level = Math.max(0, v);
@@ -61,7 +57,7 @@ const Flood = {
     this.emit({ changed, prev });
   },
 
-  // บันทึกระดับน้ำปัจจุบันลงอาเรย์ hist ไว้วาดกราฟ (เก็บ 90 ค่าล่าสุด ราว 3 นาที เพราะบันทึกทุก 2 วินาที)
+  // บันทึกระดับน้ำปัจจุบันลงอาเรย์ hist สำหรับวาดกราฟและส่งออก CSV (เก็บสูงสุด 720 จุด ราว 24 นาที ที่รอบบันทึกทุก 2 วินาที)
   record() {
     if (this.isSpecial()) return;               // ไม่บันทึกค่าเก่าซ้ำลงกราฟตอนไม่มีข้อมูล
     this.hist.push({ t: new Date(), v: this.level });
@@ -73,7 +69,7 @@ const Flood = {
     return this.cfg.mode === 'live' && Number.isFinite(this.boardRate) ? this.boardRate : this.rate();
   },
 
-  // อัตราน้ำขึ้น (cm/นาที) จากข้อมูลประมาณ 30 วินาทีล่าสุด
+  // อัตราน้ำขึ้น (cm/นาที) จากข้อมูลประมาณ 30 วินาทีล่าสุด (ใช้ในโหมดจำลอง)
   rate() {
     const h = this.hist; if (h.length < 2) return 0;
     const old = h[Math.max(0, h.length - 16)], last = h[h.length - 1];

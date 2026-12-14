@@ -26,18 +26,14 @@ $('notiBtn').onclick = () => {
 };
 
 // ---------- แสดงผล ----------
-<<<<<<< HEAD
-// สร้างกราฟในแท็บ 'กราฟ' (แสดง 60 ค่าล่าสุด)
-const graph = createLevelChart($('chart'), 60);
-=======
+// สร้างกราฟในแท็บ 'กราฟ' (แสดง 120 ค่าล่าสุด ราว 4 นาที)
 const graph = createLevelChart($('chart'), 120);
->>>>>>> aa445544418533b5e97eaedde01115dd7c31ce16
 
 // วาดรายการแจ้งเตือน (ประวัติการเปลี่ยนสถานะ) เป็นการ์ด ขอบสีตามสถานะ
 function renderLog() {
   $('log').innerHTML = Flood.log.map(x =>
     `<div class="item" style="border-color:${Flood.COLOR[x.s]}"><b>${Flood.TXT[x.s]}</b><br>
-     <small>${fmtTime(x.t)} • ระดับน้ำ ${x.level.toFixed(1)} cm</small></div>`).join('');
+     <small>${fmtTime(x.t)} • ระดับน้ำ ${Flood.level.toFixed ? x.level.toFixed(1) : x.level} cm</small></div>`).join('');
 }
 
 // ทุกครั้งที่ข้อมูลเปลี่ยน: อัปเดตวงกลมแสดงระดับ (gauge), ป้ายสถานะ, กล่องโหมดจำลอง
