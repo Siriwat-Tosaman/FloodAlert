@@ -26,8 +26,12 @@ $('notiBtn').onclick = () => {
 };
 
 // ---------- แสดงผล ----------
+<<<<<<< HEAD
 // สร้างกราฟในแท็บ 'กราฟ' (แสดง 60 ค่าล่าสุด)
 const graph = createLevelChart($('chart'), 60);
+=======
+const graph = createLevelChart($('chart'), 120);
+>>>>>>> aa445544418533b5e97eaedde01115dd7c31ce16
 
 // วาดรายการแจ้งเตือน (ประวัติการเปลี่ยนสถานะ) เป็นการ์ด ขอบสีตามสถานะ
 function renderLog() {
@@ -70,7 +74,7 @@ Flood.cfg.mode === 'live' ? Flood.setState('unknown') : Flood.setLevel(0);   // 
 // ทุก 2 วินาที: อัปเดตกราฟ อัตราน้ำขึ้น เวลา และสถานะการเชื่อมต่อที่มุมบนขวา
 Flood.start(ok => {
   graph.update();
-  $('rate').textContent = Flood.rate().toFixed(1) + ' cm/นาที';
+  $('rate').textContent = Flood.rateValue().toFixed(1) + ' cm/นาที';
   $('upd').textContent = fmtTime(new Date());
   $('conn').textContent = Flood.cfg.mode === 'demo' ? '● โหมดจำลอง'
     : ok ? '● ' + Flood.cfg.ip : '⚠️ ออฟไลน์';

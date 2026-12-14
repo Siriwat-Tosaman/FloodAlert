@@ -53,7 +53,8 @@ $('saveBtn').onclick = () => {
 
 // ปุ่มดาวน์โหลดข้อมูลกราฟเป็นไฟล์ CSV (เก็บแค่ 90 ค่าล่าสุดตามที่ Flood เก็บ)
 $('csvBtn').onclick = () => downloadCSV('water-level.csv',
-  [['time', 'level_cm'], ...Flood.hist.map(h => [fmtTime(h.t), h.v.toFixed(1)])]);
+  [['date', 'time', 'level_cm'],
+   ...Flood.hist.map(h => [h.t.toLocaleDateString('th-TH'), fmtTime(h.t), h.v.toFixed(1)])]);
 
 // ---------- เริ่มทำงาน ----------
 // ลำดับการเริ่มทำงานของหน้าเว็บ:
@@ -64,7 +65,7 @@ Flood.cfg.mode === 'live' ? Flood.setState('unknown') : Flood.setLevel(0);   // 
 // ทุก 2 วินาทีหลังดึงข้อมูล: อัปเดตกราฟ อัตราน้ำขึ้น เวลาอัปเดตล่าสุด และข้อความสถานะการเชื่อมต่อ (ok = ดึงข้อมูลสำเร็จหรือไม่)
 Flood.start(ok => {
   graph.update();
-  $('rate').textContent = Flood.rate().toFixed(1);
+  $('rate').textContent = Flood.rateValue().toFixed(1);
   $('upd').textContent = fmtTime(new Date());
   const c = Flood.cfg;
   $('modeTxt').textContent = c.mode === 'demo' ? 'จำลอง'
