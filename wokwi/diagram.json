@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "author": "FloodAlert",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-hc-sr04", "id": "ultrasonic1", "top": -140, "left": 160, "attrs": { "distance": "100" } },
+    { "type": "wokwi-led", "id": "ledG", "top": -60, "left": 330, "attrs": { "color": "green" } },
+    { "type": "wokwi-led", "id": "ledY", "top": -10, "left": 330, "attrs": { "color": "yellow" } },
+    { "type": "wokwi-led", "id": "ledR", "top": 40, "left": 330, "attrs": { "color": "red" } },
+    { "type": "wokwi-resistor", "id": "rG", "top": -50, "left": 270, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "rY", "top": 0, "left": 270, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "rR", "top": 50, "left": 270, "attrs": { "value": "220" } },
+    { "type": "wokwi-buzzer", "id": "bz1", "top": 110, "left": 300, "attrs": { "volume": "0.1" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "ultrasonic1:VCC", "esp:5V", "red", [] ],
+    [ "ultrasonic1:GND", "esp:GND.1", "black", [] ],
+    [ "ultrasonic1:TRIG", "esp:5", "green", [] ],
+    [ "ultrasonic1:ECHO", "esp:18", "blue", [] ],
+    [ "esp:25", "rG:1", "green", [] ],
+    [ "rG:2", "ledG:A", "green", [] ],
+    [ "ledG:C", "esp:GND.1", "black", [] ],
+    [ "esp:26", "rY:1", "gold", [] ],
+    [ "rY:2", "ledY:A", "gold", [] ],
+    [ "ledY:C", "esp:GND.1", "black", [] ],
+    [ "esp:27", "rR:1", "red", [] ],
+    [ "rR:2", "ledR:A", "red", [] ],
+    [ "ledR:C", "esp:GND.1", "black", [] ],
+    [ "esp:14", "bz1:2", "orange", [] ],
+    [ "bz1:1", "esp:GND.1", "black", [] ]
+  ],
+  "dependencies": {}
+}

@@ -1,18 +1,30 @@
+/* app.css  สไตล์เฉพาะแอปมือถือ (app.html)
+   บนคอมพิวเตอร์ แสดงแอปเป็นกรอบโทรศัพท์กลางหน้า
+*/
 body{background:#cbd5e1;display:flex;justify-content:center}
+/* กรอบแอป: บนมือถือเต็มจอ (100dvh ไม่ล้นแถบเบราว์เซอร์), บนจอกว้าง (media query ด้านล่าง) เป็นกรอบโทรศัพท์สูง 800px */
 .phone{width:100%;max-width:400px;height:100vh;height:100dvh;background:#f8fafc;display:flex;flex-direction:column}
 @media(min-width:500px){body{padding:20px}.phone{height:800px;border:10px solid #111;border-radius:40px;overflow:hidden}}
+/* แถบหัวแอป (ชื่อแอปและสถานะการเชื่อมต่อ) */
 header{background:var(--b);color:#fff;padding:18px 20px;font-weight:600;display:flex;justify-content:space-between}
 #conn{font-size:.8rem;font-weight:400}
+/* พื้นที่เนื้อหา เลื่อนขึ้นลงได้ แต่ละแท็บคือ .scr ซ่อนไว้ก่อน แสดงเฉพาะที่มี class 'on' (app-main.js เป็นผู้ใส่) */
 main{flex:1;overflow-y:auto;padding:18px}
 h3{margin-bottom:12px}
 .scr{display:none}.scr.on{display:block}
+/* วงกลมแสดงระดับน้ำ: ใช้ conic-gradient ระบายสีตามตัวแปร --p (เปอร์เซ็นต์ระดับน้ำ) และ --c (สีตามสถานะ)
+   ซึ่งถูกตั้งค่าโดย app-main.js ทุกครั้งที่ข้อมูลเปลี่ยน
+*/
 .gauge{width:220px;height:220px;border-radius:50%;margin:10px auto;display:grid;place-items:center;
   background:conic-gradient(var(--c,#16a34a) calc(var(--p,0)*1%),#e2e8f0 0)}
 .gauge div{width:170px;height:170px;border-radius:50%;background:#f8fafc;display:grid;place-items:center;text-align:center}
 .gauge b{font-size:2.6rem}
+/* ป้ายสถานะใหญ่ใต้วงกลม (สีพื้นมาจาก common.css) */
 .st{color:#fff;text-align:center;padding:14px;border-radius:14px;font-weight:600;font-size:1.2rem;margin:14px 0}
+/* การ์ดย่อยในแอป */
 .box{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 6px #0000000d}
 .row{display:flex;justify-content:space-between;padding:6px 0}
+/* แถบแท็บด้านล่าง (หน้าหลัก กราฟ แจ้งเตือน ตั้งค่า) แท็บที่เลือกมี class 'on' */
 nav{display:flex;border-top:1px solid #e2e8f0;background:#fff}
 nav button{flex:1;border:0;background:none;padding:10px 0 14px;font:inherit;font-size:.75rem;color:#64748b;cursor:pointer}
 nav button span{display:block;font-size:1.4rem}
@@ -20,4 +32,5 @@ nav button.on{color:var(--b);font-weight:600}
 .phone .btn{width:100%;padding:12px;border-radius:12px;margin-top:10px}
 label{font-size:.9rem}
 input[type=range]{margin-top:10px}
+/* การ์ดรายการแจ้งเตือน ขอบซ้ายสีตามสถานะ */
 .item{border-left:5px solid;padding:10px 12px;background:#fff;border-radius:10px;margin-bottom:8px}

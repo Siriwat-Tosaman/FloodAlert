@@ -1,14 +1,20 @@
+<!-- index.html  เว็บไซต์ FloodAlert (5 หน้าในไฟล์เดียว: หน้าแรก / แดชบอร์ด / ประวัติ / ตั้งค่า / เกี่ยวกับโครงงาน)
+     การสลับหน้าใช้ #hash ใน URL (เช่น index.html#dash) โดยไม่โหลดหน้าใหม่ ควบคุมโดย js/web-main.js
+     เปิดได้โดยดับเบิลคลิกไฟล์นี้ ไม่ต้องใช้เซิร์ฟเวอร์
+-->
 <!DOCTYPE html>
 <html lang="th">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FloodAlert | ระบบเตือนระดับน้ำท่วม</title>
+<!-- ฟอนต์ Prompt จาก Google Fonts (ถ้าไม่มีอินเทอร์เน็ตจะใช้ฟอนต์สำรองของเครื่อง ไม่กระทบการทำงาน) -->
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common.css">
 <link rel="stylesheet" href="css/web.css">
 </head>
 <body>
+<!-- เมนูด้านบน: ลิงก์ #ชื่อหน้า ต้องตรงกับ id ของ <section class="page"> ด้านล่าง และ data-p ใช้ไฮไลต์เมนู -->
 <nav>
   <div class="logo">🌊 FloodAlert</div>
   <div>
@@ -20,6 +26,7 @@
   </div>
 </nav>
 
+<!-- หน้าแรก: แนะนำระบบ และมีการ์ดสถานะปัจจุบัน (class sBadge / sLvl คือจุดที่ JS ใส่ค่าสถานะและระดับน้ำ) -->
 <!-- หน้าแรก -->
 <section class="page" id="home">
   <div class="hero">
@@ -35,11 +42,13 @@
   </div>
 </section>
 
+<!-- แดชบอร์ด: ถังน้ำจำลอง + ไฟ LED จำลอง + ตัวเลขระดับน้ำ อัตราน้ำขึ้น เวลาอัปเดต และกล่องโหมดจำลอง (แถบเลื่อน/ปุ่มน้ำท่วมฉับพลัน) -->
 <!-- แดชบอร์ด -->
 <section class="page" id="dash">
   <h2>แดชบอร์ดเรียลไทม์</h2>
   <div class="grid">
     <div class="card">
+      <!-- ถังน้ำ: #water คือระดับน้ำ, #mW และ #mD คือเส้นเกณฑ์เฝ้าระวัง/อันตราย (JS ตั้งความสูงและตำแหน่ง) -->
       <div class="tank">
         <div class="water" id="water"></div>
         <div class="mark" id="mD" style="color:var(--danger)">อันตราย</div>
@@ -55,6 +64,7 @@
       <p>อัปเดตล่าสุด: <span id="upd">-</span></p>
       <p>โหมด: <b id="modeTxt"></b></p>
     </div>
+    <!-- กล่องโหมดจำลอง: ซ่อนอัตโนมัติเมื่อตั้งโหมดเป็น 'เชื่อมต่อ ESP32' -->
     <div class="card" id="demoBox">
       <h3>🎮 โหมดจำลอง</h3>
       <p>เลื่อนแถบเพื่อจำลองระดับน้ำ</p><br>
@@ -64,6 +74,7 @@
   </div>
 </section>
 
+<!-- ประวัติ: กราฟระดับน้ำ (วาดด้วย Chart.js บน canvas) + ตารางบันทึกการเปลี่ยนสถานะ + ปุ่มดาวน์โหลด CSV -->
 <!-- ประวัติ -->
 <section class="page" id="hist">
   <h2>ประวัติระดับน้ำ</h2>
@@ -75,6 +86,7 @@
   </div>
 </section>
 
+<!-- ตั้งค่า: เลือกโหมด (จำลอง/ต่อ ESP32), ใส่ IP ของบอร์ด, และตั้งค่า H / W / D (ค่าต้องตรงกับที่ตั้งในโค้ดบอร์ด config.h) -->
 <!-- ตั้งค่า -->
 <section class="page" id="set">
   <h2>ตั้งค่า</h2>
@@ -89,6 +101,7 @@
   </div>
 </section>
 
+<!-- เกี่ยวกับโครงงาน: ที่มา วัตถุประสงค์ หลักการทำงาน และผู้จัดทำ -->
 <!-- เกี่ยวกับโครงงาน -->
 <section class="page" id="about">
   <h2>เกี่ยวกับโครงงาน</h2>
@@ -97,11 +110,15 @@
     <div class="card"><h3>วัตถุประสงค์</h3><ol><li>ประดิษฐ์อุปกรณ์เตือนระดับน้ำ 3 ระดับ</li><li>หาความแม่นยำในการวัดระดับน้ำ</li><li>ทดสอบความถูกต้องของการเตือน</li></ol></div>
     <div class="card"><h3>หลักการทำงาน</h3><p>ระยะ = (เวลา × 343 m/s) ÷ 2<br>ระดับน้ำ = ความสูงเซนเซอร์ − ระยะ</p></div>
   </div>
+  <!-- ต้องแก้: ใส่ชื่อ-สกุล ชั้น ครูที่ปรึกษา และโรงเรียนจริงแทนจุดไข่ปลา ก่อนส่งหรือขึ้นเว็บ -->
   <div class="card"><h3>คณะผู้จัดทำ</h3><p>1. ชื่อ-สกุล ............ ชั้น ม.5/...<br>2. ชื่อ-สกุล ............ ชั้น ม.5/...<br>3. ชื่อ-สกุล ............ ชั้น ม.5/...<br>ครูที่ปรึกษา: ............<br>โรงเรียน ............</p></div>
 </section>
 
 <footer>โครงงานวิทยาศาสตร์ประเภทสิ่งประดิษฐ์ • FloodAlert</footer>
 
+<!-- โหลดสคริปต์ตามลำดับนี้ (ลำดับสำคัญ เพราะไฟล์หลังเรียกใช้ของไฟล์ก่อนหน้า):
+     chart.umd.js (ไลบรารีกราฟ) -> utils -> config -> flood-core -> simulator -> graph -> web-main (ตัวควบคุมหน้า)
+-->
 <script src="js/chart.umd.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/config.js"></script>

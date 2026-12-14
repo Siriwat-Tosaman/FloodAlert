@@ -1,8 +1,12 @@
+<!-- app.html  แอปมือถือ FloodAlert (4 แท็บ: หน้าหลัก / กราฟ / แจ้งเตือน / ตั้งค่า) เป็นเว็บแอป ไม่ใช่แอปที่ติดตั้งจากสโตร์
+     เปิดบนมือถือแล้วเลือก 'เพิ่มลงหน้าจอหลัก' จะใช้งานเต็มจอเหมือนแอป ควบคุมโดย js/app-main.js
+-->
 <!DOCTYPE html>
 <html lang="th">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- สีแถบบนของเบราว์เซอร์มือถือ และอนุญาตให้ iPhone เปิดแบบเต็มจอเมื่อเพิ่มลงหน้าจอหลัก -->
 <meta name="theme-color" content="#0b5ed7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>FloodAlert</title>
@@ -11,9 +15,12 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<!-- กรอบแอปทั้งหมด (บนจอคอมพิวเตอร์แสดงเป็นกรอบโทรศัพท์) -->
 <div class="phone">
+  <!-- แถบหัวแอป: ชื่อ และสถานะการเชื่อมต่อ (#conn) ที่ JS อัปเดต -->
   <header><span>🌊 FloodAlert</span><span id="conn">● โหมดจำลอง</span></header>
   <main>
+    <!-- แท็บหน้าหลัก: วงกลมระดับน้ำ (#gauge, #lvl) ป้ายสถานะ (#st) อัตราน้ำขึ้น เวลาอัปเดต และกล่องโหมดจำลอง -->
     <!-- หน้าหลัก -->
     <div class="scr on" id="s-home">
       <div class="gauge" id="gauge"><div><span><b id="lvl">0.0</b><br>cm</span></div></div>
@@ -27,13 +34,16 @@
         <button class="btn" id="simBtn">▶ จำลองน้ำท่วมฉับพลัน</button>
       </div>
     </div>
+    <!-- แท็บกราฟ: กราฟระดับน้ำย้อนหลัง -->
     <!-- กราฟ -->
     <div class="scr" id="s-graph"><h3>กราฟระดับน้ำ</h3><div class="box"><canvas id="chart" height="260"></canvas></div></div>
+    <!-- แท็บแจ้งเตือน: ปุ่มขออนุญาตแจ้งเตือน และรายการประวัติการเปลี่ยนสถานะ (#log) -->
     <!-- แจ้งเตือน -->
     <div class="scr" id="s-alert"><h3>การแจ้งเตือน</h3>
       <button class="btn" id="notiBtn">🔔 เปิดการแจ้งเตือน</button><br><br>
       <div id="log"></div>
     </div>
+    <!-- แท็บตั้งค่า: ใช้ id ช่องกรอกชุดเดียวกับหน้าเว็บ (iMode, iIp, iH, iW, iD) -->
     <!-- ตั้งค่า -->
     <div class="scr" id="s-set"><h3>ตั้งค่า</h3><div class="box">
       <label>โหมด</label><select id="iMode"><option value="demo">จำลอง</option><option value="live">เชื่อมต่อ ESP32</option></select>
@@ -44,6 +54,7 @@
       <button class="btn" id="saveBtn">💾 บันทึก</button>
     </div></div>
   </main>
+  <!-- แท็บด้านล่าง: data-s ต้องตรงกับ id ของแท็บ (s-home, s-graph, s-alert, s-set) -->
   <nav>
     <button class="on" data-s="home"><span>🏠</span>หน้าหลัก</button>
     <button data-s="graph"><span>📈</span>กราฟ</button>
@@ -52,6 +63,7 @@
   </nav>
 </div>
 
+<!-- โหลดสคริปต์ตามลำดับ (เหมือน index.html แต่ตัวควบคุมคือ app-main.js) -->
 <script src="js/chart.umd.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/config.js"></script>

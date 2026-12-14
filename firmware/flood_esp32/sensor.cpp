@@ -1,18 +1,24 @@
+// sensor.cpp  อ่านระยะจากเซนเซอร์อัลตราโซนิก
 #include <Arduino.h>
 #include "config.h"
 #include "sensor.h"
 
+// ตั้งค่าขา: Trig เป็นเอาต์พุต (ส่งพัลส์ออก), Echo เป็นอินพุต (รับสัญญาณสะท้อน)
 void sensorBegin() {
   pinMode(PIN_TRIG, OUTPUT);
   pinMode(PIN_ECHO, INPUT);
 }
 
+// วัดระยะ (ซม.) จากเซนเซอร์ถึงผิวน้ำ: วัด 5 ครั้ง แล้วใช้ค่ากลาง (median) ตัดค่าที่ผิดปกติทิ้ง
+// คืน -1 ถ้าอ่านได้น้อยกว่า 3 ครั้ง (เช่น สายหลุด หรืออยู่ในโซนบอด)
 float readDistanceCm() {
   float v[5]; int n = 0;
   for (int i = 0; i < 5; i++) {
     digitalWrite(PIN_TRIG, LOW);  delayMicroseconds(2);
     digitalWrite(PIN_TRIG, HIGH); delayMicroseconds(10);
     digitalWrite(PIN_TRIG, LOW);
+    // pulseIn วัดเวลา (ไมโครวินาที) ที่ขา Echo เป็น HIGH ซึ่งคือเวลาที่เสียงเดินทางไป-กลับ (รอสูงสุด 30 มิลลิวินาที)
+    // ระยะ = เวลา x ความเร็วเสียง / 2 (หารสองเพราะเสียงไปและกลับ)
     long t = pulseIn(PIN_ECHO, HIGH, 30000);
     if (t > 0) v[n++] = t * SOUND_SPEED_CM_US / 2;
     delay(50);
