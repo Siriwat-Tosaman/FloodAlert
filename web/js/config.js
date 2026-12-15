@@ -1,37 +1,62 @@
-// config.js จัดการค่าตั้ง 4 ระดับ (H=90, W=10, D=20, C=30) และตรวจสอบไม่ให้ทับโซนบอด 20 ซม.
+// config.js — จัดการค่าตั้ง 4 ระดับ (H=90, W=10, D=20, C=30) และดักเงื่อนไขโซนบอด 20 cm
 const Config = {
   KEY: 'floodalert_v4',
   defaults: { mode: 'demo', ip: '', H: 90, W: 10, D: 20, C: 30 },
-  load() {
-    try { return { ...this.defaults, ...JSON.parse(localStorage.getItem(this.KEY) || '{}') }; }
-    catch { return { ...this.defaults }; }
+
+  cleanIp(raw) {
+    return String(raw || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
   },
-  save(cfg) { try { localStorage.setItem(this.KEY, JSON.stringify(cfg)); } catch {} }
+
+  load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.KEY) || '{}');
+      return { ...this.defaults, ...saved };
+    } catch {
+      return { ...this.defaults };
+    }
+  },
+
+  save(cfg) {
+    try {
+      localStorage.setItem(this.KEY, JSON.stringify(cfg));
+    } catch {}
+  }
 };
 
 const SettingsForm = {
   fill(c) {
-    $('iMode').value = c.mode; $('iIp').value = c.ip;
-    $('iH').value = c.H; $('iW').value = c.W; $('iD').value = c.D; $('iC').value = c.C;
+    byId('iMode').value = c.mode;
+    byId('iIp').value = c.ip;
+    byId('iH').value = c.H;
+    byId('iW').value = c.W;
+    byId('iD').value = c.D;
+    byId('iC').value = c.C;
   },
+
   read() {
     return {
-      mode: $('iMode').value,
-      ip: $('iIp').value.trim(),
-      H: +$('iH').value || 90,
-      W: +$('iW').value || 10,
-      D: +$('iD').value || 20,
-      C: +$('iC').value || 30
+      mode: byId('iMode').value,
+      ip: Config.cleanIp(byId('iIp').value),
+      H: parseFloat(byId('iH').value),
+      W: parseFloat(byId('iW').value),
+      D: parseFloat(byId('iD').value),
+      C: parseFloat(byId('iC').value)
     };
   },
+
   validate(c) {
+    if (![c.H, c.W, c.D, c.C].every(v => Number.isFinite(v))) {
+      return 'กรุณากรอกค่าตัวเลขของความสูง H และเกณฑ์ W, D, C ให้ครบถ้วน';
+    }
     if (!(c.W > 0 && c.W < c.D && c.D < c.C && c.C < c.H)) {
       return 'ต้องเรียงลำดับ: 0 < เฝ้าระวัง (W) < เตือนภัย (D) < วิกฤต (C) < ความสูงติดตั้ง (H)';
     }
     if (c.C > c.H - 20) {
       return 'ระดับวิกฤต (C) ต้องต่ำกว่าความสูงเซนเซอร์อย่างน้อย 20 cm เพื่อไม่ให้เข้าสู่โซนบอดของหัววัด';
     }
-    if (c.mode === 'live' && !c.ip) return 'กรุณากรอก IP ของ ESP32 หรือ floodalert.local';
+    if (c.mode === 'live' && !c.ip) {
+      return 'กรุณากรอกหมายเลข IP ของ ESP32 หรือ floodalert.local';
+    }
     return null;
   }
 };

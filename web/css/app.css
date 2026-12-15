@@ -1,36 +1,262 @@
-/* app.css  สไตล์เฉพาะแอปมือถือ (app.html)
-   บนคอมพิวเตอร์ แสดงแอปเป็นกรอบโทรศัพท์กลางหน้า
-*/
-body{background:#cbd5e1;display:flex;justify-content:center}
-/* กรอบแอป: บนมือถือเต็มจอ (100dvh ไม่ล้นแถบเบราว์เซอร์), บนจอกว้าง (media query ด้านล่าง) เป็นกรอบโทรศัพท์สูง 800px */
-.phone{width:100%;max-width:400px;height:100vh;height:100dvh;background:#f8fafc;display:flex;flex-direction:column}
-@media(min-width:500px){body{padding:20px}.phone{height:800px;border:10px solid #111;border-radius:40px;overflow:hidden}}
-/* แถบหัวแอป (ชื่อแอปและสถานะการเชื่อมต่อ) */
-header{background:var(--b);color:#fff;padding:18px 20px;font-weight:600;display:flex;justify-content:space-between}
-#conn{font-size:.8rem;font-weight:400}
-/* พื้นที่เนื้อหา เลื่อนขึ้นลงได้ แต่ละแท็บคือ .scr ซ่อนไว้ก่อน แสดงเฉพาะที่มี class 'on' (app-main.js เป็นผู้ใส่) */
-main{flex:1;overflow-y:auto;padding:18px}
-h3{margin-bottom:12px}
-.scr{display:none}.scr.on{display:block}
-/* วงกลมแสดงระดับน้ำ: ใช้ conic-gradient ระบายสีตามตัวแปร --p (เปอร์เซ็นต์ระดับน้ำ) และ --c (สีตามสถานะ)
-   ซึ่งถูกตั้งค่าโดย app-main.js ทุกครั้งที่ข้อมูลเปลี่ยน
-*/
-.gauge{width:220px;height:220px;border-radius:50%;margin:10px auto;display:grid;place-items:center;
-  background:conic-gradient(var(--c,#16a34a) calc(var(--p,0)*1%),#e2e8f0 0)}
-.gauge div{width:170px;height:170px;border-radius:50%;background:#f8fafc;display:grid;place-items:center;text-align:center}
-.gauge b{font-size:2.6rem}
-/* ป้ายสถานะใหญ่ใต้วงกลม (สีพื้นมาจาก common.css) */
-.st{color:#fff;text-align:center;padding:14px;border-radius:14px;font-weight:600;font-size:1.2rem;margin:14px 0}
-/* การ์ดย่อยในแอป */
-.box{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 6px #0000000d}
-.row{display:flex;justify-content:space-between;padding:6px 0}
-/* แถบแท็บด้านล่าง (หน้าหลัก กราฟ แจ้งเตือน ตั้งค่า) แท็บที่เลือกมี class 'on' */
-nav{display:flex;border-top:1px solid #e2e8f0;background:#fff}
-nav button{flex:1;border:0;background:none;padding:10px 0 14px;font:inherit;font-size:.75rem;color:#64748b;cursor:pointer}
-nav button span{display:block;font-size:1.4rem}
-nav button.on{color:var(--b);font-weight:600}
-.phone .btn{width:100%;padding:12px;border-radius:12px;margin-top:10px}
-label{font-size:.9rem}
-input[type=range]{margin-top:10px}
-/* การ์ดรายการแจ้งเตือน ขอบซ้ายสีตามสถานะ */
-.item{border-left:5px solid;padding:10px 12px;background:#fff;border-radius:10px;margin-bottom:8px}
+/* app.css — Mobile Web Application Styles, Radial Gauge & Bottom Tab Navigation */
+.app-page-bg {
+  background: #cbd5e1;
+}
+
+.mobile-stage {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: var(--space-6) var(--space-4);
+}
+
+.phone {
+  width: 100%;
+  max-width: 420px;
+  background: var(--bg);
+  border-radius: 32px;
+  border: 8px solid #0f172a;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 720px;
+}
+
+@media (max-width: 480px) {
+  .app-page-bg {
+    background: var(--bg);
+  }
+  .mobile-stage {
+    padding: 0;
+  }
+  .phone {
+    max-width: 100%;
+    border: none;
+    border-radius: 0;
+    min-height: 100vh;
+    box-shadow: none;
+  }
+}
+
+.app-topbar {
+  background: #0f172a;
+  color: #ffffff;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app-topbar-brand {
+  font-weight: 700;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-conn-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.12);
+  color: #bae6fd;
+}
+
+.app-body {
+  flex: 1;
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+
+.scr {
+  display: none;
+  animation: fadeIn 0.18s ease;
+}
+
+.scr.on {
+  display: block;
+}
+
+.box {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--space-4);
+}
+
+.app-gauge-card {
+  text-align: center;
+}
+
+.app-rapid {
+  text-align: left;
+}
+
+/* Radial Conic Gauge */
+.gauge {
+  --p: 0;
+  --c: #15803d;
+  width: 188px;
+  height: 188px;
+  margin: var(--space-2) auto var(--space-4);
+  border-radius: 50%;
+  background: conic-gradient(var(--c) calc(var(--p) * 1%), #e2e8f0 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: background 0.3s ease;
+}
+
+.gauge-inner {
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.gauge-val {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.gauge-unit {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+/* Key-Value Rows */
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 14px;
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.row-label {
+  color: var(--muted);
+}
+
+.app-section-title {
+  font-weight: 700;
+  font-size: 14.5px;
+  margin-bottom: 8px;
+}
+
+.app-heading {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.app-muted-p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.app-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.app-mt-2 {
+  margin-top: 8px;
+}
+
+.app-chart-box {
+  position: relative;
+  width: 100%;
+  height: 240px;
+}
+
+.item {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--brand);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.item-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.item-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.app-web-link {
+  display: block;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand);
+  text-decoration: none;
+  padding: 8px;
+}
+
+.app-web-link:hover {
+  text-decoration: underline;
+}
+
+/* Sticky 4-Tab Bottom Navigation */
+.app-bottom-nav {
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 6px;
+  gap: 4px;
+}
+
+.app-bottom-nav button {
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.app-bottom-nav button.on {
+  color: var(--brand);
+  background: var(--brand-soft);
+}

@@ -1,61 +1,174 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b5ed7">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<title>FloodAlert</title>
-<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/common.css">
-<link rel="stylesheet" href="css/app.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>FloodAlert | แอปติดตามระดับน้ำ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
-<div class="phone">
-  <header><span>🌊 FloodAlert</span><span id="conn">● โหมดจำลอง</span></header>
-  <main>
-    <div class="scr on" id="s-home">
-      <div class="gauge" id="gauge"><div><span><b id="lvl">0.0</b><br>cm</span></div></div>
-      <div class="st normal" id="st">🟢 ปกติ</div>
-      <div id="rapidTxt" class="rapid-tag" style="display:none;width:100%;text-align:center;margin-bottom:10px">⚡ น้ำขึ้นเร็ว (≥ 10 cm/นาที)</div>
-      <div class="box">
-        <div class="row"><span>อัตราน้ำขึ้น</span><b id="rate">0.0 cm/นาที</b></div>
-        <div class="row"><span>อัปเดตล่าสุด</span><b id="upd">-</b></div>
-      </div>
-      <div class="box" id="demo"><b>🎮 จำลองระดับน้ำ (4 ระดับ)</b>
-        <input type="range" id="sl" min="0" max="50" step="0.5" value="0">
-        <button class="btn" id="simBtn">▶ จำลองน้ำท่วมฉับพลัน</button>
-      </div>
-    </div>
-    <div class="scr" id="s-graph"><h3>กราฟระดับน้ำ</h3><div class="box"><canvas id="chart" height="260"></canvas></div></div>
-    <div class="scr" id="s-alert"><h3>การแจ้งเตือน</h3>
-      <button class="btn" id="notiBtn">🔔 เปิดการแจ้งเตือน</button><br><br>
-      <div id="log"></div>
-    </div>
-    <div class="scr" id="s-set"><h3>ตั้งค่าระบบ</h3><div class="box">
-      <label>โหมด</label><select id="iMode"><option value="demo">จำลอง</option><option value="live">เชื่อมต่อ ESP32</option></select>
-      <label>IP ของ ESP32</label><input id="iIp" placeholder="192.168.1.50 หรือ floodalert.local">
-      <label>ความสูงติดตั้งเซนเซอร์ H (cm)</label><input type="number" id="iH">
-      <label>เกณฑ์เฝ้าระวัง W (cm)</label><input type="number" id="iW">
-      <label>เกณฑ์เตือนภัย D (cm)</label><input type="number" id="iD">
-      <label>เกณฑ์วิกฤต C (cm)</label><input type="number" id="iC">
-      <button class="btn" id="saveBtn">💾 บันทึก</button>
-    </div></div>
-  </main>
-  <nav>
-    <button class="on" data-s="home"><span>🏠</span>หน้าหลัก</button>
-    <button data-s="graph"><span>📈</span>กราฟ</button>
-    <button data-s="alert"><span>🔔</span>แจ้งเตือน</button>
-    <button data-s="set"><span>⚙️</span>ตั้งค่า</button>
-  </nav>
-</div>
+<body class="app-page-bg">
 
-<script src="js/chart.umd.js"></script>
-<script src="js/utils.js"></script>
-<script src="js/config.js"></script>
-<script src="js/flood-core.js"></script>
-<script src="js/simulator.js"></script>
-<script src="js/graph.js"></script>
-<script src="js/app-main.js"></script>
+  <div class="mobile-stage">
+    <div class="phone">
+      <header class="app-topbar">
+        <div class="app-topbar-brand">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.4" aria-hidden="true"><path d="M2 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>
+          <span>FloodAlert</span>
+        </div>
+        <span class="app-conn-pill" id="conn">&#9679; โหมดจำลอง</span>
+      </header>
+
+      <main class="app-body">
+        <!-- แท็บที่ 1: หน้าหลัก -->
+        <div class="scr on" id="s-home">
+          <div class="box app-gauge-card">
+            <div class="gauge" id="gauge">
+              <div class="gauge-inner">
+                <div class="gauge-val num" id="lvl">0.0</div>
+                <div class="gauge-unit">เซนติเมตร (cm)</div>
+              </div>
+            </div>
+
+            <div class="status-badge lg status-normal" id="st">ปกติ</div>
+
+            <div id="rapidTxt" class="rapid-banner app-rapid">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              <span>น้ำขึ้นเร็ว (&ge; 10 cm/นาที) ยกระดับ +1 ขั้น</span>
+            </div>
+          </div>
+
+          <div class="box">
+            <div class="row">
+              <span class="row-label">อัตราน้ำขึ้น</span>
+              <strong class="num" id="rate">0.0 cm/นาที</strong>
+            </div>
+            <div class="row">
+              <span class="row-label">เกณฑ์ W / D / C</span>
+              <strong class="num"><span class="js-w-txt">10</span> / <span class="js-d-txt">20</span> / <span class="js-c-txt">30</span> cm</strong>
+            </div>
+            <div class="row">
+              <span class="row-label">อัปเดตล่าสุด</span>
+              <strong class="num" id="upd">-</strong>
+            </div>
+          </div>
+
+          <div class="box" id="demo">
+            <div class="app-section-title">จำลองระดับน้ำ (4 ระดับ)</div>
+            <input type="range" id="sl" min="0" max="50" step="0.5" value="0" aria-label="ปรับระดับน้ำจำลองบนแอป">
+            <div class="app-btn-grid">
+              <button type="button" class="btn btn-primary btn-compact" id="simBtn">&#9654; น้ำท่วมฉับพลัน</button>
+              <button type="button" class="btn btn-secondary btn-compact" id="resetBtn">รีเซ็ต 0 cm</button>
+            </div>
+            <button type="button" class="btn btn-danger-outline btn-block btn-compact app-mt-2" id="faultBtn">ทดสอบเซนเซอร์ขัดข้อง (Fault)</button>
+          </div>
+        </div>
+
+        <!-- แท็บที่ 2: กราฟแนวโน้ม -->
+        <div class="scr" id="s-graph">
+          <div class="box">
+            <h3 class="app-heading">กราฟแนวโน้มระดับน้ำ</h3>
+            <div class="app-chart-box">
+              <canvas id="chart"></canvas>
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-block" id="csvBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            ดาวน์โหลดข้อมูล (CSV)
+          </button>
+        </div>
+
+        <!-- แท็บที่ 3: การแจ้งเตือน -->
+        <div class="scr" id="s-alert">
+          <div class="box">
+            <h3 class="app-heading">การแจ้งเตือนบนสมาร์ตโฟน</h3>
+            <p class="app-muted-p">แจ้งเตือนพร้อมการสั่นเมื่อระดับความรุนแรงเพิ่มขึ้น</p>
+            <button type="button" class="btn btn-primary btn-block" id="notiBtn">เปิดการแจ้งเตือนของเบราว์เซอร์</button>
+          </div>
+          <div id="log"></div>
+        </div>
+
+        <!-- แท็บที่ 4: ตั้งค่าระบบ -->
+        <div class="scr" id="s-set">
+          <div class="box">
+            <h3 class="app-heading">ตั้งค่าระบบ</h3>
+            <div id="formFeedback" class="form-feedback" role="alert"></div>
+
+            <div class="form-group">
+              <label for="iMode">โหมดการทำงาน</label>
+              <select id="iMode">
+                <option value="demo">จำลอง</option>
+                <option value="live">เชื่อมต่อ ESP32</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="iIp">IP ของ ESP32 หรือ mDNS</label>
+              <input type="text" id="iIp" placeholder="192.168.1.50 หรือ floodalert.local">
+            </div>
+
+            <div class="form-group">
+              <label for="iH">ความสูงติดตั้งเซนเซอร์ H (cm)</label>
+              <input type="number" id="iH" step="1">
+            </div>
+
+            <div class="form-group">
+              <label for="iW">เกณฑ์เฝ้าระวัง W (cm)</label>
+              <input type="number" id="iW" step="0.5">
+            </div>
+
+            <div class="form-group">
+              <label for="iD">เกณฑ์เตือนภัย D (cm)</label>
+              <input type="number" id="iD" step="0.5">
+            </div>
+
+            <div class="form-group">
+              <label for="iC">เกณฑ์วิกฤต C (cm)</label>
+              <input type="number" id="iC" step="0.5">
+            </div>
+
+            <button type="button" class="btn btn-primary btn-block" id="saveBtn">บันทึกค่าตั้ง</button>
+            <button type="button" class="btn btn-secondary btn-block app-mt-2" id="defaultBtn">คืนค่าเริ่มต้น (H=90, 10/20/30)</button>
+          </div>
+
+          <a href="index.html" class="app-web-link">
+            สลับไปหน้าเว็บไซต์แดชบอร์ดหลัก (index.html) &rarr;
+          </a>
+        </div>
+      </main>
+
+      <nav class="app-bottom-nav" aria-label="เมนูแอปมือถือ">
+        <button type="button" class="on" data-s="home">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span>หน้าหลัก</span>
+        </button>
+        <button type="button" data-s="graph">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>กราฟ</span>
+        </button>
+        <button type="button" data-s="alert">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>แจ้งเตือน</span>
+        </button>
+        <button type="button" data-s="set">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>ตั้งค่า</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <script src="js/chart.umd.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/flood-core.js"></script>
+  <script src="js/simulator.js"></script>
+  <script src="js/graph.js"></script>
+  <script src="js/app-main.js"></script>
 </body>
 </html>
