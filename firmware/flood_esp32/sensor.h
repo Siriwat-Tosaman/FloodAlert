@@ -1,4 +1,4 @@
-// sensor.h  ส่วนอ่านเซนเซอร์อัลตราโซนิก (HC-SR04 / JSN-SR04T) ฟังก์ชันที่ไฟล์อื่นเรียกใช้ได้
+// sensor.h ส่วนอ่านเซนเซอร์อัลตราโซนิกและคืนค่าดิบ 5 ครั้งสำหรับการทดลองที่ 4
 #pragma once
 void  sensorBegin();
-float readDistanceCm();   // คืนค่า -1 ถ้าอ่านไม่ได้
+float readDistanceCm(float rawOut[5] = nullptr); // คืนค่า -1 ถ้าอ่านค่าในเกณฑ์ได้น้อยกว่า 3 ครั้ง

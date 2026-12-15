@@ -1,20 +1,14 @@
-<!-- index.html  เว็บไซต์ FloodAlert (5 หน้าในไฟล์เดียว: หน้าแรก / แดชบอร์ด / ประวัติ / ตั้งค่า / เกี่ยวกับโครงงาน)
-     การสลับหน้าใช้ #hash ใน URL (เช่น index.html#dash) โดยไม่โหลดหน้าใหม่ ควบคุมโดย js/web-main.js
-     เปิดได้โดยดับเบิลคลิกไฟล์นี้ ไม่ต้องใช้เซิร์ฟเวอร์
--->
 <!DOCTYPE html>
 <html lang="th">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FloodAlert | ระบบเตือนระดับน้ำท่วม</title>
-<!-- ฟอนต์ Prompt จาก Google Fonts (ถ้าไม่มีอินเทอร์เน็ตจะใช้ฟอนต์สำรองของเครื่อง ไม่กระทบการทำงาน) -->
+<title>FloodAlert | ระบบตรวจวัดและแจ้งเตือนระดับน้ำอัตโนมัติ</title>
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common.css">
 <link rel="stylesheet" href="css/web.css">
 </head>
 <body>
-<!-- เมนูด้านบน: ลิงก์ #ชื่อหน้า ต้องตรงกับ id ของ <section class="page"> ด้านล่าง และ data-p ใช้ไฮไลต์เมนู -->
 <nav>
   <div class="logo">🌊 FloodAlert</div>
   <div>
@@ -26,56 +20,50 @@
   </div>
 </nav>
 
-<!-- หน้าแรก: แนะนำระบบ และมีการ์ดสถานะปัจจุบัน (class sBadge / sLvl คือจุดที่ JS ใส่ค่าสถานะและระดับน้ำ) -->
-<!-- หน้าแรก -->
 <section class="page" id="home">
   <div class="hero">
-    <h1>ระบบเตือนระดับน้ำท่วม</h1>
-    <p>วัดระดับน้ำด้วยเซนเซอร์อัลตราโซนิก เตือนด้วยไฟ 3 ระดับและเสียง ดูสถานะได้ทุกที่ผ่านเว็บและมือถือ</p><br>
-    <a href="#dash" class="btn w">ดูสถานะตอนนี้ →</a>
+    <h1>ระบบตรวจวัดและแจ้งเตือนระดับน้ำอัตโนมัติ</h1>
+    <p>วัดระดับน้ำแบบไม่สัมผัสด้วยเซนเซอร์อัลตราโซนิกและ ESP32 แจ้งเตือน 4 ระดับพร้อมตรวจจับน้ำขึ้นเร็ว</p><br>
+    <a href="#dash" class="btn w">ดูแดชบอร์ดเรียลไทม์ →</a>
   </div>
   <div class="grid">
-    <div class="card"><h3>สถานะปัจจุบัน</h3><br><div class="badge sBadge">-</div><p class="big"><span class="sLvl">0</span> cm</p></div>
-    <div class="card"><h3>📡 วัดแบบไม่สัมผัสน้ำ</h3><p>ใช้คลื่นเสียงสะท้อนจากผิวน้ำ เซนเซอร์ไม่ต้องจุ่มน้ำ จึงทนทาน</p></div>
-    <div class="card"><h3>🚦 เตือน 3 ระดับ</h3><p>เขียว = ปกติ<br>เหลือง = เฝ้าระวัง<br>แดง = อพยพ</p></div>
-    <div class="card"><h3>📱 ดูผ่านมือถือ</h3><p>ข้อมูลอัปเดตทุก 2 วินาที พร้อมแจ้งเตือนเมื่อน้ำขึ้น</p></div>
+    <div class="card"><h3>สถานะปัจจุบัน</h3><br><div class="badge sBadge">-</div><p class="big"><span class="sLvl">0.0</span> cm</p></div>
+    <div class="card"><h3>📡 วัดแบบไม่สัมผัสน้ำ</h3><p>ใช้คลื่นอัลตราโซนิกคัดกรองด้วยค่ามัธยฐาน 5 ครั้ง ลดผลกระทบจากผิวน้ำกระเพื่อม</p></div>
+    <div class="card"><h3>🚦 แจ้งเตือน 4 ระดับ</h3><p>เขียว = ปกติ (&lt;10 cm)<br>เหลือง = เฝ้าระวัง (10–19.9 cm)<br>แดงค้าง = เตือนภัย (20–29.9 cm)<br>แดงกะพริบ = วิกฤต (≥30 cm)</p></div>
+    <div class="card"><h3>⚡ ตรวจจับน้ำขึ้นเร็ว</h3><p>เมื่อน้ำเพิ่มตั้งแต่ 10 cm/นาที ยกระดับเตือนล่วงหน้า 1 ขั้น และแยกสถานะเครื่องขัดข้องชัดเจน</p></div>
   </div>
 </section>
 
-<!-- แดชบอร์ด: ถังน้ำจำลอง + ไฟ LED จำลอง + ตัวเลขระดับน้ำ อัตราน้ำขึ้น เวลาอัปเดต และกล่องโหมดจำลอง (แถบเลื่อน/ปุ่มน้ำท่วมฉับพลัน) -->
-<!-- แดชบอร์ด -->
 <section class="page" id="dash">
   <h2>แดชบอร์ดเรียลไทม์</h2>
   <div class="grid">
     <div class="card">
-      <!-- ถังน้ำ: #water คือระดับน้ำ, #mW และ #mD คือเส้นเกณฑ์เฝ้าระวัง/อันตราย (JS ตั้งความสูงและตำแหน่ง) -->
       <div class="tank">
         <div class="water" id="water"></div>
-        <div class="mark" id="mD" style="color:var(--danger)">อันตราย</div>
+        <div class="mark" id="mC" style="color:var(--critical)">วิกฤต</div>
+        <div class="mark" id="mD" style="color:var(--warning)">เตือนภัย</div>
         <div class="mark" id="mW" style="color:#a16207">เฝ้าระวัง</div>
       </div>
       <div class="leds"><div class="led g"></div><div class="led y"></div><div class="led r"></div></div>
     </div>
     <div class="card">
-      <h3>ระดับน้ำ</h3>
-      <p class="big"><span class="sLvl">0</span> cm</p>
-      <div class="badge sBadge">-</div><br>
-      <p>อัตราน้ำขึ้น: <b id="rate">0</b> cm/นาที</p>
+      <h3>ระดับน้ำเหนือจุดอ้างอิง</h3>
+      <p class="big"><span class="sLvl">0.0</span> cm</p>
+      <div class="badge sBadge">-</div>
+      <div id="rapidTxt" class="rapid-tag" style="display:none">⚡ น้ำขึ้นเร็ว (≥ 10 cm/นาที) ยกระดับเตือน +1 ขั้น</div><br><br>
+      <p>อัตราน้ำขึ้น: <b id="rate">0.0</b> cm/นาที</p>
       <p>อัปเดตล่าสุด: <span id="upd">-</span></p>
       <p>โหมด: <b id="modeTxt"></b></p>
     </div>
-    <!-- กล่องโหมดจำลอง: ซ่อนอัตโนมัติเมื่อตั้งโหมดเป็น 'เชื่อมต่อ ESP32' -->
     <div class="card" id="demoBox">
       <h3>🎮 โหมดจำลอง</h3>
-      <p>เลื่อนแถบเพื่อจำลองระดับน้ำ</p><br>
-      <input type="range" id="slider" min="0" max="40" step="0.5" value="0"><br><br>
+      <p>เลื่อนแถบเพื่อทดสอบระดับน้ำทั้ง 4 ระดับ</p><br>
+      <input type="range" id="slider" min="0" max="50" step="0.5" value="0"><br><br>
       <button class="btn" id="simBtn">▶ จำลองน้ำท่วมฉับพลัน</button>
     </div>
   </div>
 </section>
 
-<!-- ประวัติ: กราฟระดับน้ำ (วาดด้วย Chart.js บน canvas) + ตารางบันทึกการเปลี่ยนสถานะ + ปุ่มดาวน์โหลด CSV -->
-<!-- ประวัติ -->
 <section class="page" id="hist">
   <h2>ประวัติระดับน้ำ</h2>
   <div class="card"><canvas id="chart" height="110"></canvas></div>
@@ -86,39 +74,37 @@
   </div>
 </section>
 
-<!-- ตั้งค่า: เลือกโหมด (จำลอง/ต่อ ESP32), ใส่ IP ของบอร์ด, และตั้งค่า H / W / D (ค่าต้องตรงกับที่ตั้งในโค้ดบอร์ด config.h) -->
-<!-- ตั้งค่า -->
 <section class="page" id="set">
-  <h2>ตั้งค่า</h2>
+  <h2>ตั้งค่าระบบ</h2>
   <div class="card" style="max-width:520px">
     <label>โหมดการทำงาน</label>
     <select id="iMode"><option value="demo">จำลอง (ไม่ต้องมีอุปกรณ์)</option><option value="live">เชื่อมต่ออุปกรณ์ ESP32</option></select>
-    <label>IP ของ ESP32 (เช่น 192.168.1.50)</label><input id="iIp">
-    <label>ความสูงที่ติดเซนเซอร์ (cm)</label><input type="number" id="iH">
-    <label>ระดับเฝ้าระวัง (cm)</label><input type="number" id="iW">
-    <label>ระดับอันตราย (cm)</label><input type="number" id="iD"><br><br>
-    <button class="btn" id="saveBtn">💾 บันทึก</button> <span id="saved"></span>
+    <label>IP ของ ESP32 หรือชื่อเครื่อง (เช่น floodalert.local)</label><input id="iIp" placeholder="192.168.1.50 หรือ floodalert.local">
+    <label>ความสูงติดตั้งเซนเซอร์ H (cm)</label><input type="number" id="iH">
+    <label>เกณฑ์เฝ้าระวัง W (cm)</label><input type="number" id="iW">
+    <label>เกณฑ์เตือนภัย D (cm)</label><input type="number" id="iD">
+    <label>เกณฑ์วิกฤต C (cm)</label><input type="number" id="iC"><br><br>
+    <button class="btn" id="saveBtn">💾 บันทึกค่าตั้ง</button> <span id="saved"></span>
   </div>
 </section>
 
-<!-- เกี่ยวกับโครงงาน: ที่มา วัตถุประสงค์ หลักการทำงาน และผู้จัดทำ -->
-<!-- เกี่ยวกับโครงงาน -->
 <section class="page" id="about">
   <h2>เกี่ยวกับโครงงาน</h2>
-  <div class="card"><h3>ที่มาและความสำคัญ</h3><p>น้ำท่วมฉับพลันเกิดขึ้นเกือบทุกปีในหลายพื้นที่ของภาคใต้ น้ำมักขึ้นเร็ว บางครั้งขึ้นตอนกลางคืน ชาวบ้านจึงเก็บของหรืออพยพไม่ทัน ผู้จัดทำจึงประดิษฐ์อุปกรณ์ราคาถูกที่วัดระดับน้ำแบบไม่สัมผัสน้ำ และเตือนล่วงหน้าทั้งที่ตัวอุปกรณ์และผ่านมือถือ</p></div>
+  <div class="card"><h3>ที่มาและความสำคัญ</h3><p>ปัญหาน้ำท่วมขังและน้ำเพิ่มระดับอย่างรวดเร็วในจุดเสี่ยงขนาดเล็ก เช่น รางระบายน้ำ ปากซอย และพื้นที่ลุ่มต่ำในชุมชน มักอยู่นอกเขตสถานีอุทกวิทยาสายหลัก คณะผู้จัดทำจึงพัฒนาต้นแบบ FloodAlert ด้วยเซนเซอร์อัลตราโซนิก HC-SR04 ร่วมกับบอร์ด ESP32 เพื่อตรวจวัดระดับน้ำแบบไม่สัมผัสน้ำ แจ้งเตือน 4 ระดับทั้งที่ตัวเครื่องและผ่านสมาร์ทโฟน</p></div>
   <div class="grid">
-    <div class="card"><h3>วัตถุประสงค์</h3><ol><li>ประดิษฐ์อุปกรณ์เตือนระดับน้ำ 3 ระดับ</li><li>หาความแม่นยำในการวัดระดับน้ำ</li><li>ทดสอบความถูกต้องของการเตือน</li></ol></div>
-    <div class="card"><h3>หลักการทำงาน</h3><p>ระยะ = (เวลา × 343 m/s) ÷ 2<br>ระดับน้ำ = ความสูงเซนเซอร์ − ระยะ</p></div>
+    <div class="card"><h3>วัตถุประสงค์</h3><ol><li>สร้างต้นแบบวัดระดับน้ำแบบไม่สัมผัสด้วย HC-SR04 และ ESP32</li><li>พัฒนาโปรแกรมกรองสัญญาณด้วยค่ามัธยฐาน จำแนก 4 ระดับ และตรวจจับน้ำขึ้นเร็ว</li><li>พัฒนาระบบแจ้งเตือนไฟ LED บัซเซอร์ และเว็บแอปพลิเคชันเรียลไทม์</li><li>ทดสอบความแม่นยำ ความเสถียร เวลาตอบสนอง และความพึงพอใจ</li></ol></div>
+    <div class="card"><h3>หลักการทำงาน</h3><p>ระยะห่าง d = (t × 0.0343) ÷ 2 cm<br>ระดับน้ำ h = H − d cm<br><small>*เกณฑ์ต้นแบบเพื่อเสริมการเฝ้าระวังเฉพาะจุด ไม่ใช้รับรองความปลอดภัยในการขับขี่ลุยน้ำ</small></p></div>
   </div>
-  <!-- ต้องแก้: ใส่ชื่อ-สกุล ชั้น ครูที่ปรึกษา และโรงเรียนจริงแทนจุดไข่ปลา ก่อนส่งหรือขึ้นเว็บ -->
-  <div class="card"><h3>คณะผู้จัดทำ</h3><p>1. ชื่อ-สกุล ............ ชั้น ม.5/...<br>2. ชื่อ-สกุล ............ ชั้น ม.5/...<br>3. ชื่อ-สกุล ............ ชั้น ม.5/...<br>ครูที่ปรึกษา: ............<br>โรงเรียน ............</p></div>
+  <div class="card">
+    <h3>คณะผู้จัดทำ (ชั้นมัธยมศึกษาปีที่ 6/1)</h3>
+    <p>1. นางสาวกูอัมนี่ กูหลง • 2. นายสิริวัฒน์ โต๊ะสมัน • 3. นางสาวนูฮายา แก้วทอง • 4. นายฟาฎิล นุ้ยเด็น<br>
+       5. นายนูรุดดีน สำโส๊ะ • 6. นายภูมิพิพัฒน์ หวังดี • 7. นางสาวเดียอาน่า ยาพระจันทร์ • 8. นางสาวซารีน่า กาสาเอก<br>
+       <b>ครูที่ปรึกษา:</b> ครูมณีดาว เอี่ยมบุตร | <b>สถานศึกษา:</b> โรงเรียนตัรกี้ยะตุลอุมมะห์ (ปีการศึกษา 2569)</p>
+  </div>
 </section>
 
-<footer>โครงงานวิทยาศาสตร์ประเภทสิ่งประดิษฐ์ • FloodAlert</footer>
+<footer>โครงงานวิทยาศาสตร์ประเภทสิ่งประดิษฐ์ • โรงเรียนตัรกี้ยะตุลอุมมะห์ • FloodAlert</footer>
 
-<!-- โหลดสคริปต์ตามลำดับนี้ (ลำดับสำคัญ เพราะไฟล์หลังเรียกใช้ของไฟล์ก่อนหน้า):
-     chart.umd.js (ไลบรารีกราฟ) -> utils -> config -> flood-core -> simulator -> graph -> web-main (ตัวควบคุมหน้า)
--->
 <script src="js/chart.umd.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/config.js"></script>

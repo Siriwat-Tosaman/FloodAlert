@@ -1,21 +1,20 @@
-// simulator.js  ตัวจำลองระดับน้ำ ใช้นำเสนอหรือฝึกใช้งานได้โดยไม่ต้องมีอุปกรณ์จริง
-// ทำงานโดยส่งค่าระดับน้ำเข้า Flood.setLevel() เหมือนที่บอร์ดจริงจะส่งมา
-// โหมดจำลอง ใช้นำเสนอได้แม้ไม่มีอุปกรณ์จริง
+// simulator.js ตัวจำลองระดับน้ำและน้ำท่วมฉับพลัน ปรับเพดานตามค่าเกณฑ์วิกฤตอัตโนมัติ
 const Simulator = {
-  // ตัวจับเวลาของการจำลอง 'น้ำท่วมฉับพลัน' (null ถ้าไม่ได้ทำงานอยู่)
   timer: null,
-  // ตั้งระดับน้ำเอง (จากแถบเลื่อน) และหยุดการจำลองอัตโนมัติที่อาจทำงานอยู่
+  maxLevel() {
+    return Math.max(40, Math.min(Flood.cfg.H - 20, Flood.cfg.C + 20));
+  },
   set(v) { this.stop(); Flood.setLevel(+v); },
-  // จำลองน้ำท่วมฉับพลัน: เริ่มจาก 0 แล้วเพิ่มระดับสุ่มทุก 0.7 วินาที จนถึง 35 ซม. แล้วหยุดเอง
-  // onStep(v) เป็นฟังก์ชันที่เรียกทุกครั้งที่ระดับเปลี่ยน (ใช้ขยับแถบเลื่อนตาม)
   flashFlood(onStep) {
-    this.stop(); Flood.setLevel(0);
+    this.stop();
+    const target = Math.min(Flood.cfg.H - 20, Flood.cfg.C + 8);
+    Flood.setLevel(0);
     this.timer = setInterval(() => {
-      const v = Math.min(Flood.level + Math.random() * 1.5, 35);
-      Flood.setLevel(v); onStep && onStep(v);
-      if (v >= 35) this.stop();
+      const v = Math.min(Flood.level + 0.8 + Math.random() * 1.2, target);
+      Flood.setLevel(v);
+      onStep && onStep(v);
+      if (v >= target) this.stop();
     }, 700);
   },
-  // หยุดการจำลองอัตโนมัติ
   stop() { clearInterval(this.timer); }
 };

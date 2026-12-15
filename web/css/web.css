@@ -1,38 +1,33 @@
-/* web.css  สไตล์เฉพาะหน้าเว็บ (index.html) */
+/* web.css สไตล์หน้าเว็บ ถังน้ำจำลอง และจังหวะไฟ LED จำลอง (รองรับแดงกะพริบและเหลืองสลับแดง) */
 body{background:#f1f5f9}
-/* แถบเมนูด้านบน (ค้างอยู่บนสุดเมื่อเลื่อนหน้า) ลิงก์ที่กำลังเปิดมี class 'on' ซึ่ง web-main.js เป็นผู้ใส่ */
 nav{background:var(--d);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px 5%;position:sticky;top:0;z-index:9}
 .logo{color:#fff;font-weight:600;font-size:1.2rem}
 nav a{color:#cbd5e1;text-decoration:none;padding:6px 12px;border-radius:8px;margin-left:4px;display:inline-block}
 nav a.on,nav a:hover{background:var(--b);color:#fff}
-/* ทุกหน้าซ่อนไว้ก่อน แสดงเฉพาะหน้าที่มี class 'on' (ตามที่ route() ใน web-main.js เลือก) */
 .page{display:none;max-width:1100px;margin:auto;padding:28px 5%}
 .page.on{display:block}
 h2{margin-bottom:16px} ol{padding-left:20px}
-/* การ์ดเนื้อหา และตารางจัดเรียงอัตโนมัติ (.grid) ที่ปรับจำนวนคอลัมน์ตามความกว้างหน้าจอ */
 .card{background:#fff;border-radius:16px;padding:22px;box-shadow:0 2px 10px #0000000f;margin-bottom:20px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}
-/* ส่วนต้อนรับในหน้าแรก */
 .hero{background:linear-gradient(135deg,#0b5ed7,#0891b2);color:#fff;border-radius:20px;padding:48px 36px;margin-bottom:24px}
 .hero h1{font-size:2rem;margin-bottom:10px}
 .btn.w{background:#fff;color:var(--b)}
-/* ป้ายสถานะและตัวเลขระดับน้ำขนาดใหญ่ (สีป้ายมาจาก class ok/warn/danger ใน common.css) */
-.badge{color:#fff;font-weight:600;font-size:1.4rem;text-align:center;padding:14px;border-radius:12px}
+.badge{color:#fff;font-weight:600;font-size:1.3rem;text-align:center;padding:14px;border-radius:12px}
 .big{font-size:3rem;font-weight:600;text-align:center}
-/* ถังน้ำจำลองในหน้าแดชบอร์ด: .water คือระดับน้ำ (ความสูงถูกตั้งเป็น % โดย JS),
-   .mark คือเส้นประบอกเกณฑ์เฝ้าระวังและอันตราย (ตำแหน่งถูกตั้งโดย JS)
-*/
-.tank{position:relative;width:130px;height:260px;margin:auto;border:4px solid #334155;border-top:0;border-radius:0 0 12px 12px;background:#e2e8f0;overflow:hidden}
+.tank{position:relative;width:140px;height:270px;margin:auto;border:4px solid #334155;border-top:0;border-radius:0 0 12px 12px;background:#e2e8f0;overflow:hidden}
 .water{position:absolute;bottom:0;width:100%;background:#38bdf8;transition:height .6s}
-.mark{position:absolute;left:0;width:100%;height:0;border-top:2px dashed;font-size:.7rem;text-align:right;padding-right:4px}
-/* ไฟ LED จำลอง 3 ดวง (เขียว เหลือง แดง) ดวงที่ตรงกับสถานะปัจจุบันมี class 'lit' จึงสว่างและเรืองแสง */
+.mark{position:absolute;left:0;width:100%;height:0;border-top:2px dashed;font-size:.7rem;font-weight:600;text-align:right;padding-right:4px}
 .leds{display:flex;justify-content:center;gap:14px;margin-top:16px}
 .led{width:34px;height:34px;border-radius:50%;opacity:.2}
-.led.g{background:var(--ok);color:var(--ok)}
-.led.y{background:var(--warn);color:var(--warn)}
-.led.r{background:var(--danger);color:var(--danger)}
+.led.g{background:var(--normal);color:var(--normal)}
+.led.y{background:var(--watch);color:var(--watch)}
+.led.r{background:var(--critical);color:var(--critical)}
 .led.lit{opacity:1;box-shadow:0 0 18px currentColor}
-/* ตารางบันทึกการเปลี่ยนสถานะ */
+.led.fast-blink{animation:ledFast .5s steps(2,start) infinite}
+.led.alt-a{animation:ledAlt 1s steps(2,start) infinite}
+.led.alt-b{animation:ledAlt 1s steps(2,start) infinite reverse}
+@keyframes ledFast{0%,49%{opacity:1;box-shadow:0 0 18px currentColor}50%,100%{opacity:.2;box-shadow:none}}
+@keyframes ledAlt{0%,49%{opacity:1;box-shadow:0 0 18px currentColor}50%,100%{opacity:.2;box-shadow:none}}
 table{width:100%;border-collapse:collapse}
 td,th{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left}
 footer{text-align:center;color:#64748b;padding:20px}

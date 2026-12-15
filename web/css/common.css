@@ -1,23 +1,21 @@
-/* common.css  สไตล์พื้นฐานที่เว็บ (index.html) และแอป (app.html) ใช้ร่วมกัน
-   ตัวแปรสี: --b สีหลัก, --d สีตัวอักษรเข้ม, --ok/--warn/--danger สีสถานะ เขียว/เหลือง/แดง (เปลี่ยนที่เดียวมีผลทั้งโปรเจกต์)
-*/
-:root{--b:#0b5ed7;--d:#0f172a;--ok:#16a34a;--warn:#eab308;--danger:#dc2626}
-/* รีเซ็ตระยะขอบ และให้ความกว้างรวม padding/border (box-sizing) เพื่อคำนวณขนาดง่าย */
+/* common.css สีและป้ายสถานะสำหรับระบบแจ้งเตือน 4 ระดับ + เครื่องขัดข้อง */
+:root{
+  --b:#0b5ed7;--d:#0f172a;
+  --normal:#16a34a;--watch:#eab308;--warning:#ea580c;--critical:#dc2626;--fault:#7c3aed
+}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Prompt,sans-serif;color:var(--d)}
-/* สีพื้นของป้ายสถานะ (ใช้กับป้ายในเว็บและแอป: class จะถูกตั้งตามสถานะโดย JS)
-   ok = เขียว, warn = เหลือง, danger = แดงและกะพริบ, unknown = เทา (ไม่มีข้อมูล), fault = ม่วง (เซนเซอร์ผิดปกติ)
-*/
-.ok{background:var(--ok)}
-.warn{background:var(--warn)}
-.danger{background:var(--danger);animation:blink 1s infinite}
+
+.normal{background:var(--normal)}
+.watch{background:var(--watch);color:#0f172a!important}
+.warning{background:var(--warning)}
+.critical{background:var(--critical);animation:blink .5s infinite}
 .unknown{background:#64748b}
-.fault{background:#7c3aed}
-/* แอนิเมชันกะพริบของสถานะอันตราย (ความโปร่งใสลดลงกลางรอบ) */
-@keyframes blink{50%{opacity:.6}}
-/* ปุ่มมาตรฐาน */
+.fault{background:var(--fault)}
+
+@keyframes blink{50%{opacity:.45}}
 .btn{background:var(--b);color:#fff;border:0;padding:10px 22px;border-radius:10px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
-/* ป้ายและช่องกรอกในหน้าตั้งค่า */
 label{display:block;margin:12px 0 4px}
 input,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
 input[type=range]{padding:0}
+.rapid-tag{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.85rem;font-weight:600}
