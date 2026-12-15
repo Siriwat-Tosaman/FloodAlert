@@ -1,4 +1,4 @@
-// flood_esp32.ino โปรแกรมหลัก: วัดระดับน้ำทุก 0.5 วินาที คำนวณอัตราน้ำขึ้นในช่วง 12-60 วินาที และแสดงค่าดิบ 5 ค่าทาง Serial
+// flood_esp32.ino โปรแกรมหลักแบบ Non-blocking 100%: ไฟกะพริบ เสียงบัซเซอร์ และเว็บทำงานลื่นไหลไม่สะดุด
 #include <math.h>
 #include "config.h"
 #include "sensor.h"
@@ -11,11 +11,11 @@ float waterLevel = 0.0f;
 float riseCmPerMin = 0.0f;
 bool sensorFault = false;
 static WaterStatus curStatus = STATUS_NORMAL;
-static unsigned long lastRead = 0;
 
 #if SENSOR_ENABLED
-static int failCount = 0;
-static int jumpCount = 0;
+static int  failCount         = 0;
+static int  jumpCount         = 0;
+static bool hasInitialReading = false;
 
 struct HistSample { float level; uint32_t ms; };
 static const int HIST_SIZE = 140;
@@ -29,7 +29,6 @@ static void pushHistory(float level, uint32_t nowMs) {
   if (histCount < HIST_SIZE) histCount++;
 }
 
-// คำนวณอัตราการขึ้นของน้ำ (ซม./นาที) ในหน้าต่างเวลา 12-60 วินาที ตามตารางที่ 3.5 และภาคผนวก ก.4
 static float computeRate(uint32_t nowMs) {
   if (histCount < 2) return 0.0f;
   int oldest = (histIdx - histCount + HIST_SIZE) % HIST_SIZE;
@@ -43,8 +42,8 @@ static float computeRate(uint32_t nowMs) {
   return 0.0f;
 }
 #else
-static int demoState = 0; // 0=ปกติ, 1=เฝ้าระวัง, 2=เตือนภัย, 3=วิกฤต
-static unsigned long demoChanged = 0, buttonAt = 0;
+static int demoState = 0;
+static unsigned long demoChanged = 0, buttonAt = 0, lastDemoPrint = 0;
 
 static float demoLevel() {
   if (demoState == 0) return settings.W * 0.5f;
@@ -81,22 +80,22 @@ void setup() {
 
 void loop() {
   webLoop();
-#if !SENSOR_ENABLED
-  demoStep();
-#endif
-  // อัปเดตจังหวะไฟกะพริบและบัซเซอร์ตลอดเวลาโดยไม่บล็อก
-  alarmUpdate(curStatus);
-
-  if (millis() - lastRead >= READ_INTERVAL_MS) {
-    lastRead = millis();
-    float d = 0.0f;
+  alarmUpdate(curStatus); // รันต่อเนื่องทุกมิลลิวินาทีโดยไม่ถูกเซนเซอร์บล็อกอีกต่อไป
 
 #if SENSOR_ENABLED
-    float raw[5];
-    d = readDistanceCm(raw);
+  float d = 0.0f;
+  float raw[5];
+  if (sensorPoll(d, raw)) {
     if (d > 0) {
       float level = max(0.0f, settings.H - d);
-      if (fabs(level - waterLevel) > LEVEL_STEP_MAX && jumpCount < 1) {
+      if (!hasInitialReading) {
+        hasInitialReading = true;
+        jumpCount = 0;
+        waterLevel = level;
+        uint32_t nowMs = millis();
+        pushHistory(waterLevel, nowMs);
+        riseCmPerMin = computeRate(nowMs);
+      } else if (fabs(level - waterLevel) > LEVEL_STEP_MAX && jumpCount < 1) {
         jumpCount++;
       } else {
         jumpCount = 0;
@@ -115,13 +114,17 @@ void loop() {
     Serial.printf("raw=[%.1f,%.1f,%.1f,%.1f,%.1f] dist=%.1f level=%.1f rate=%.1f status=%s\n",
                   raw[0], raw[1], raw[2], raw[3], raw[4],
                   d, waterLevel, riseCmPerMin, statusName(curStatus));
+  }
 #else
+  demoStep();
+  if (millis() - lastDemoPrint >= READ_INTERVAL_MS) {
+    lastDemoPrint = millis();
     waterLevel = demoLevel();
-    d = settings.H - waterLevel;
+    float d = settings.H - waterLevel;
     riseCmPerMin = 0.0f;
     sensorFault = false;
     curStatus = classifyStatus(waterLevel, riseCmPerMin);
     Serial.printf("[DEMO] dist=%.1f level=%.1f status=%s\n", d, waterLevel, statusName(curStatus));
-#endif
   }
+#endif
 }

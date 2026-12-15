@@ -45,14 +45,15 @@ const SettingsForm = {
   },
 
   validate(c) {
+    const MIN_BLIND_CM = 3; // ใช้ 3 cm สำหรับ HC-SR04 (เปลี่ยนเป็น 20 เมื่อใช้ JSN-SR04T)
     if (![c.H, c.W, c.D, c.C].every(v => Number.isFinite(v))) {
       return 'กรุณากรอกค่าตัวเลขของความสูง H และเกณฑ์ W, D, C ให้ครบถ้วน';
     }
     if (!(c.W > 0 && c.W < c.D && c.D < c.C && c.C < c.H)) {
       return 'ต้องเรียงลำดับ: 0 < เฝ้าระวัง (W) < เตือนภัย (D) < วิกฤต (C) < ความสูงติดตั้ง (H)';
     }
-    if (c.C > c.H - 20) {
-      return 'ระดับวิกฤต (C) ต้องต่ำกว่าความสูงเซนเซอร์อย่างน้อย 20 cm เพื่อไม่ให้เข้าสู่โซนบอดของหัววัด';
+    if (c.C > c.H - MIN_BLIND_CM) {
+      return `ระดับวิกฤต (C) ต้องต่ำกว่าความสูงเซนเซอร์อย่างน้อย ${MIN_BLIND_CM} cm เพื่อไม่ให้เข้าสู่โซนบอดของหัววัด`;
     }
     if (c.mode === 'live' && !c.ip) {
       return 'กรุณากรอกหมายเลข IP ของ ESP32 หรือ floodalert.local';

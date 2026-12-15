@@ -1,4 +1,4 @@
-// alarm.h จำแนกสถานะแจ้งเตือน 4 ระดับ เงื่อนไขน้ำขึ้นเร็ว และสถานะเครื่องขัดข้อง (Fault)
+// alarm.h จำแนกสถานะแจ้งเตือน 4 ระดับ พร้อมแถบกันแกว่งและตัวคุมจังหวะแม่นยำ
 #pragma once
 
 enum WaterStatus {
@@ -12,4 +12,4 @@ enum WaterStatus {
 WaterStatus classifyStatus(float level, float rate);
 const char* statusName(WaterStatus s);
 void alarmBegin();
-void alarmUpdate(WaterStatus s); // เรียกทุกรอบของ loop() เพื่อคุมจังหวะไฟกะพริบและเสียงให้แม่นยำ
+void alarmUpdate(WaterStatus s);

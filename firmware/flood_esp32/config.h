@@ -24,12 +24,21 @@
 #define READ_INTERVAL_MS      500UL
 #define SENSOR_FAULT_LIMIT    3
 #define SOUND_SPEED_CM_US     0.0343f
-#define SENSOR_MIN_CM         20.0f
+//#define SENSOR_MIN_CM         20.0f
 #define SENSOR_MAX_CM         400.0f
 #define LEVEL_STEP_MAX        30.0f
 #define RATE_WINDOW_MS        60000UL
 #define RATE_MIN_MS           12000UL
 #define RATE_ALERT_CM_PER_MIN 10.0f
+// เลือกชนิดหัววัด: 0 = HC-SR04 (โซนบอด 3.0 cm), 1 = JSN-SR04T รุ่นกันน้ำ (โซนบอด 20.0 cm)
+#define USE_JSN_SR04T 0
+
+#if USE_JSN_SR04T
+  #define SENSOR_MIN_CM   20.0f
+#else
+  #define SENSOR_MIN_CM   3.0f
+#endif
+
 
 // โหมดการทำงาน: 1 = ใช้เซนเซอร์จริง, 0 = โหมดทดสอบกดปุ่ม BOOT วนครบ 4 ระดับ
 #define SENSOR_ENABLED  1
