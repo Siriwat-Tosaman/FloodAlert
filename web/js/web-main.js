@@ -86,7 +86,7 @@ Flood.onUpdate(({ changed }) => {
   byId('rapidTxt').classList.toggle('show', Flood.rapid && !special);
 
   byId('water').style.height = special ? '0%' : Math.min((Flood.level / c.H) * 100, 100) + '%';
-  byId('blindZone').style.height = Math.min((20 / c.H) * 100, 50) + '%';
+  if ($('blindZone')) $('blindZone').style.height = Math.min((3 / c.H) * 100, 50) + '%';
   byId('mW').style.bottom = (c.W / c.H) * 100 + '%';
   byId('mD').style.bottom = (c.D / c.H) * 100 + '%';
   byId('mC').style.bottom = (c.C / c.H) * 100 + '%';

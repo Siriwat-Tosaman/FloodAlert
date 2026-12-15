@@ -314,7 +314,7 @@
           <p class="section-sub">ระบบตรวจสอบความถูกต้องของพารามิเตอร์ก่อนบันทึกทุกครั้ง:</p>
           <ul class="rule-list">
             <li>ลำดับเกณฑ์ต้องเรียงจากน้อยไปมาก: <strong>0 &lt; W &lt; D &lt; C &lt; H</strong></li>
-            <li><strong>ป้องกันโซนบอดหัววัด (Blind Zone):</strong> เกณฑ์วิกฤต <strong>C &le; H &minus; 3 cm</strong> เนื่องจากหัววัดอัลตราโซนิกคัดกรองระยะต่ำสุดที่ 2 cm</li>
+            <li><strong>ป้องกันโซนบอดหัววัด (Blind Zone):</strong> เกณฑ์วิกฤต <strong>C &le; H - 3 cm</strong> สำหรับหัววัดต้นแบบ HC-SR04 (และ <strong>C &le; H - 20 cm</strong> เมื่อสลับใช้หัววัดกันน้ำ JSN-SR04T)</li>
             <li>ค่ามาตรฐานตามเล่มรายงาน: <strong>H = 90, W = 10, D = 20, C = 30 cm</strong> รองรับการทดลองวัดระดับน้ำ 0&ndash;50 cm</li>
             <li>เมื่อเชื่อมต่อ ESP32 จริง ระบบจะส่งค่าไปยัง <span class="mono">GET /set</span> เพื่อบันทึกลงหน่วยความจำถาวร NVS</li>
           </ul>
@@ -359,27 +359,16 @@
       </div>
 
       <div class="card">
-        <h3 class="card-subtitle">คณะผู้จัดทำ (ชั้นมัธยมศึกษาปีที่ 6/1)</h3>
-        <div class="team-grid">
-          <div class="member-chip">1. นางสาวกูอัมนี่ กูหลง</div>
-          <div class="member-chip">2. นายสิริวัฒน์ โต๊ะสมัน</div>
-          <div class="member-chip">3. นางสาวนูฮายา แก้วทอง</div>
-          <div class="member-chip">4. นายฟาฎิล นุ้ยเด็น</div>
-          <div class="member-chip">5. นายนูรุดดีน สำโส๊ะ</div>
-          <div class="member-chip">6. นายภูมิพิพัฒน์ หวังดี</div>
-          <div class="member-chip">7. นางสาวเดียอาน่า ยาพระจันทร์</div>
-          <div class="member-chip">8. นางสาวซารีน่า กาสาเอก</div>
+          <h3 style="margin:0 0 var(--space-2);font-size:18px">คณะผู้พัฒนาโครงงาน</h3>
+          <p style="margin:0;font-size:14.5px;color:var(--ink-secondary)">
+            พัฒนาโดยคณะนักเรียนระดับชั้นมัธยมศึกษาตอนปลาย (ปีการศึกษา 2569) ภายใต้การดูแลของครูที่ปรึกษาโครงงานวิทยาศาสตร์ สาขาสิ่งประดิษฐ์และระบบสมองกลฝังตัว (IoT)
+          </p>
         </div>
-        <p class="advisor-line">
-          <strong>ครูที่ปรึกษาโครงงาน:</strong> ครูมณีดาว เอี่ยมบุตร &nbsp;|&nbsp;
-          <strong>สถานศึกษา:</strong> โรงเรียนตัรกี้ยะตุลอุมมะห์ (ปีการศึกษา 2569)
-        </p>
-      </div>
     </section>
   </main>
 
   <footer class="web-footer">
-    โครงงานวิทยาศาสตร์ประเภทสิ่งประดิษฐ์ &bull; โรงเรียนตัรกี้ยะตุลอุมมะห์ &bull; FloodAlert (ระบบแจ้งเตือน 4 ระดับ)
+    โครงงานวิทยาศาสตร์ประเภทสิ่งประดิษฐ์ &bull; FloodAlert (ระบบตรวจวัดและแจ้งเตือนระดับน้ำอัตโนมัติ 4 ระดับ)
   </footer>
 
   <script src="js/chart.umd.js"></script>
