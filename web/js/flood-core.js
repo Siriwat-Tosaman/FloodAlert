@@ -72,8 +72,14 @@ const Flood = {
   setLevel(l, statusOverride, rapidOverride) {
     const v = Number(l);
     if (!Number.isFinite(v)) return;
+    const prevLevel = this.level;
     this.level = Math.max(0, v);
-    const curRate = this.rateValue();
+
+    // ในโหมดจำลอง หากผู้ใช้ลากสไลเดอร์ลดระดับน้ำลงเอง ไม่ให้นำความชันขาขึ้นเก่ามาคิดซ้ำ
+    let curRate = this.rateValue();
+    if (this.cfg.mode === 'demo' && this.level < prevLevel - 0.5) {
+      curRate = 0;
+    }
     this.rapid = typeof rapidOverride === 'boolean' ? rapidOverride : (curRate >= 10);
 
     const prev = this.status;
@@ -94,6 +100,12 @@ const Flood = {
   },
 
   setState(s) {
+    // ในโหมดจำลอง หากกดปุ่มจำลองเซนเซอร์ขัดข้องซ้ำอีกครั้ง ให้สลับกลับสู่สถานะระดับน้ำปกติ
+    if (s === 'fault' && this.status === 'fault' && this.cfg.mode === 'demo') {
+      this.setLevel(this.level);
+      return;
+    }
+
     const prev = this.status;
     const uiChanged = s !== prev;
     this.status = s;
@@ -111,7 +123,7 @@ const Flood = {
   },
 
   record() {
-    if (this.isSpecial()) return;
+    if (!this.status || this.isSpecial()) return;
     this.hist.push({ t: new Date(), v: this.level, r: this.rateValue(), s: this.status });
     if (this.hist.length > 720) this.hist.shift();
   },
@@ -124,15 +136,25 @@ const Flood = {
     const h = this.hist;
     if (h.length < 2) return 0;
     const last = h[h.length - 1];
-    for (let i = 0; i < h.length - 1; i++) {
-      const ageMs = last.t - h[i].t;
-      if (ageMs <= 60000 && ageMs >= 12000) {
-        return (last.v - h[i].v) / (ageMs / 60000);
-      }
+    const prev = h[h.length - 2];
+
+    // ถ้าระดับน้ำกำลังลดลงเทียบกับจุดก่อนหน้า ให้คืนค่าอัตราการลดลงตามจริง ไม่ย้อนไปเทียบค่าต่ำสุดก่อนจุดพีค
+    if (last.v < prev.v - 0.2) {
+      const dtDrop = (last.t - prev.t) / 60000;
+      return dtDrop >= 0.02 ? (last.v - prev.v) / dtDrop : 0;
     }
-    const old = h[0];
-    const dtMin = (last.t - old.t) / 60000;
-    return dtMin >= 0.05 ? (last.v - old.v) / dtMin : 0;
+
+    let startIdx = h.length - 2;
+    for (let i = h.length - 2; i >= 0; i--) {
+      if (h[i].v > h[i + 1].v + 1.0) break; // หยุดที่จุดกลับตัวหลังจากการลดระดับน้ำ
+      const ageMs = last.t - h[i].t;
+      if (ageMs > 60000) break;
+      startIdx = i;
+    }
+
+    const ref = h[startIdx];
+    const dtMin = (last.t - ref.t) / 60000;
+    return dtMin >= 0.05 ? (last.v - ref.v) / dtMin : 0;
   },
 
   exportCSV() {
@@ -142,7 +164,7 @@ const Flood = {
         fmtTime(p.t),
         p.v.toFixed(1),
         p.r.toFixed(1),
-        this.TXT[p.s] || p.s
+        this.TXT[p.s] || 'ปกติ'
       ]);
     });
     downloadCSV('floodalert_history.csv', rows);
@@ -203,6 +225,7 @@ const Flood = {
     if (typeof Simulator !== 'undefined' && Simulator.stop) Simulator.stop();
     this.fails = 0;
     this.boardRate = null;
+    this.level = Math.min(this.level, Math.max(0, cleanCfg.H - 3));
 
     if (modeChanged) {
       this.hist = [];
@@ -211,6 +234,8 @@ const Flood = {
       if (cleanCfg.mode === 'live') this.setState('unknown');
       else this.setLevel(this.level);
     } else if (this.isSpecial() && cleanCfg.mode !== 'live') {
+      this.setLevel(this.level);
+    } else if (cleanCfg.mode === 'demo') {
       this.setLevel(this.level);
     } else {
       this.emit({ changed: false, prev: this.status });
@@ -236,10 +261,10 @@ const Flood = {
     this.polling = true;
     try {
       const ok = await this.poll();
-      this.record();
       if (this.cfg.mode === 'demo' && !this.isSpecial()) {
         this.setLevel(this.level);
       }
+      this.record();
       if (this.onTickCallback) this.onTickCallback(ok);
     } finally {
       this.polling = false;
@@ -250,6 +275,9 @@ const Flood = {
 
   start(onTick) {
     this.onTickCallback = onTick;
+    if (this.cfg.mode === 'live' && !this.status) {
+      this.setState('unknown');
+    }
     clearTimeout(this.pollTimer);
     this.runCycle();
   }
