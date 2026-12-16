@@ -1,14 +1,5 @@
 // flood-core.js — ตรรกะหลักระบบแจ้งเตือน 4 ระดับ น้ำขึ้นเร็ว Fail-safe และการดึง API แบบไม่ซ้อนคิว (v4.1)
 
-const STATUS_ICON = {
-  normal: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
-  watch: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>',
-  warning: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4m0 4h.01"/></svg>',
-  critical: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86z"/><path d="M12 8v4m0 4h.01"/></svg>',
-  fault: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
-  unknown: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3m.08 4h.01"/></svg>'
-};
-
 const Flood = {
   cfg: Config.load(),
   level: 0,
@@ -25,7 +16,7 @@ const Flood = {
   polling: false,
 
   ORDER: ['normal', 'watch', 'warning', 'critical'],
-  ICON: STATUS_ICON,
+  ICON: typeof STATUS_ICON !== 'undefined' ? STATUS_ICON : {},
   TXT: {
     normal: 'ปกติ',
     watch: 'เฝ้าระวัง',
@@ -109,7 +100,6 @@ const Flood = {
     this.rapid = false;
 
     let logChanged = false;
-    // บันทึกลงตารางเฉพาะสถานะเครื่องขัดข้อง (fault) ไม่นำ unknown ชั่วคราวมาคั่นตาราง
     if (s === 'fault' && this.lastLoggedStatus !== 'fault') {
       this.lastLoggedStatus = 'fault';
       this.log.unshift({ t: new Date(), level: null, s: 'fault', rapid: false });
@@ -130,7 +120,6 @@ const Flood = {
     return this.cfg.mode === 'live' && Number.isFinite(this.boardRate) ? this.boardRate : this.rate();
   },
 
-  // คำนวณอัตราการขึ้นของน้ำในโหมดจำลองจากข้อมูลย้อนหลัง 12-60 วินาที
   rate() {
     const h = this.hist;
     if (h.length < 2) return 0;
@@ -144,6 +133,19 @@ const Flood = {
     const old = h[0];
     const dtMin = (last.t - old.t) / 60000;
     return dtMin >= 0.05 ? (last.v - old.v) / dtMin : 0;
+  },
+
+  exportCSV() {
+    const rows = [['เวลา', 'ระดับน้ำ (cm)', 'อัตราน้ำขึ้น (cm/นาที)', 'สถานะ']];
+    this.hist.forEach(p => {
+      rows.push([
+        fmtTime(p.t),
+        p.v.toFixed(1),
+        p.r.toFixed(1),
+        this.TXT[p.s] || p.s
+      ]);
+    });
+    downloadCSV('floodalert_history.csv', rows);
   },
 
   timeoutSignal(ms) {
@@ -170,7 +172,6 @@ const Flood = {
       const d = await r.json();
       this.fails = 0;
 
-      // ซิงก์ค่าเกณฑ์จาก NVS ของบอร์ดให้ตรงกับหน้าเว็บเสมอ
       if (Number.isFinite(d.h) && Number.isFinite(d.w) && Number.isFinite(d.d) && Number.isFinite(d.c)) {
         Object.assign(this.cfg, { H: d.h, W: d.w, D: d.d, C: d.c });
       }
@@ -222,7 +223,6 @@ const Flood = {
       })
         .catch(() => {})
         .finally(() => {
-          // ดึงข้อมูลสดทันทีหลังตั้งค่าเสร็จ ไม่ต้องรอรอบถัดไป
           if (!this.polling && this.onTickCallback) {
             clearTimeout(this.pollTimer);
             this.runCycle();
