@@ -3,8 +3,8 @@
 #include <Arduino.h>
 
 // แก้ชื่อและรหัส Wi-Fi 2.4 GHz ในเครื่องก่อนอัปโหลด (อย่าอัปโหลดรหัสจริงขึ้นคลังสาธารณะ)
-#define WIFI_SSID "YOUR_WIFI_SSID"
-#define WIFI_PASS "YOUR_WIFI_PASSWORD"
+#define WIFI_SSID "SRWTSMWF"
+#define WIFI_PASS "gueng.in.th"
 
 // ขาเชื่อมต่ออุปกรณ์ตามตารางที่ 3.3
 #define PIN_TRIG    5
