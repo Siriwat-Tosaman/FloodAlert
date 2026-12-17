@@ -1,5 +1,14 @@
 #pragma once
+#include <Arduino.h>
 
-// เก็บค่าตั้ง (H, W, D) ลง NVS ของ ESP32 เพื่อให้ค่าคงอยู่หลังรีสตาร์ต
-void settingsLoad();
-void settingsSave();
+struct AppConfig {
+  float H;
+  float W;
+  float D;
+  float C;
+};
+
+extern AppConfig cfg;
+
+void storeLoad();
+bool storeSave(float h, float w, float d, float c);

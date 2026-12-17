@@ -1,130 +1,121 @@
-// flood_esp32.ino โปรแกรมหลักแบบ Non-blocking 100%: ไฟกะพริบ เสียงบัซเซอร์ และเว็บทำงานลื่นไหลไม่สะดุด
+#include <Arduino.h>
 #include <math.h>
 #include "config.h"
+#include "store.h"
 #include "sensor.h"
 #include "alarm.h"
-#include "store.h"
 #include "webapi.h"
 
-Settings settings = { DEFAULT_H, DEFAULT_W, DEFAULT_D, DEFAULT_C };
-float waterLevel = 0.0f;
-float riseCmPerMin = 0.0f;
-bool sensorFault = false;
-static WaterStatus curStatus = STATUS_NORMAL;
+struct HistPoint {
+  uint32_t ms;
+  float    lvl;
+};
 
-#if SENSOR_ENABLED
-static int  failCount         = 0;
-static int  jumpCount         = 0;
-static bool hasInitialReading = false;
+static HistPoint hist[HIST_SIZE];
+static int       histCount    = 0;
+static int       faultStreak  = 0;
+static float     lastValidLvl = NAN;
+static bool      spikePending = false;
 
-struct HistSample { float level; uint32_t ms; };
-static const int HIST_SIZE = 140;
-static HistSample hist[HIST_SIZE];
-static int histCount = 0;
-static int histIdx = 0;
-
-static void pushHistory(float level, uint32_t nowMs) {
-  hist[histIdx] = { level, nowMs };
-  histIdx = (histIdx + 1) % HIST_SIZE;
-  if (histCount < HIST_SIZE) histCount++;
+static void clearHistory() {
+  histCount    = 0;
+  lastValidLvl = NAN;
+  spikePending = false;
 }
 
-static float computeRate(uint32_t nowMs) {
-  if (histCount < 2) return 0.0f;
-  int oldest = (histIdx - histCount + HIST_SIZE) % HIST_SIZE;
-  for (int i = 0; i < histCount; i++) {
-    int idx = (oldest + i) % HIST_SIZE;
-    uint32_t age = nowMs - hist[idx].ms;
-    if (age <= RATE_WINDOW_MS && age >= RATE_MIN_MS) {
-      return (waterLevel - hist[idx].level) / (age / 60000.0f);
+static void pushHistory(uint32_t nowMs, float lvl) {
+  if (histCount < HIST_SIZE) {
+    hist[histCount++] = { nowMs, lvl };
+  } else {
+    for (int i = 1; i < HIST_SIZE; ++i) hist[i - 1] = hist[i];
+    hist[HIST_SIZE - 1] = { nowMs, lvl };
+  }
+}
+
+static float calcRateCmMin(uint32_t nowMs, float curLvl) {
+  for (int i = 0; i < histCount; ++i) {
+    uint32_t dtMs = nowMs - hist[i].ms;
+    if (dtMs >= 12000UL && dtMs <= 60000UL) {
+      float dh = curLvl - hist[i].lvl;
+      return (dh / (dtMs / 1000.0f)) * 60.0f;
     }
   }
   return 0.0f;
 }
-#else
-static int demoState = 0;
-static unsigned long demoChanged = 0, buttonAt = 0, lastDemoPrint = 0;
 
-static float demoLevel() {
-  if (demoState == 0) return settings.W * 0.5f;
-  if (demoState == 1) return (settings.W + settings.D) * 0.5f;
-  if (demoState == 2) return (settings.D + settings.C) * 0.5f;
-  return settings.C + 5.0f;
-}
-
-static void demoStep() {
-  unsigned long now = millis();
-  bool pressed = digitalRead(PIN_BUTTON) == LOW && now - buttonAt > 300;
-  if (pressed) buttonAt = now;
-  if (pressed || now - demoChanged >= DEMO_STATE_MS) {
-    demoState = (demoState + 1) % 4;
-    demoChanged = now;
-    const char* names[] = { "ปกติ", "เฝ้าระวัง", "เตือนภัย", "วิกฤต" };
-    Serial.printf("[โหมดทดสอบ] สถานะ: %s\n", names[demoState]);
+static void onSettingsUpdated() {
+  clearHistory();
+  if (liveState.hasReading && isfinite(liveState.distCm)) {
+    liveState.levelCm = max(0.0f, cfg.H - liveState.distCm);
+    bool rapid = false;
+    liveState.status = alarmEvaluate(liveState.levelCm, 0.0f, false, rapid);
+    liveState.rapid  = rapid;
   }
 }
-#endif
 
 void setup() {
   Serial.begin(115200);
-  settingsLoad();
-#if SENSOR_ENABLED
-  sensorBegin();
-#else
-  pinMode(PIN_BUTTON, INPUT_PULLUP);
-  Serial.println("[โหมดทดสอบ] วนแสดง 4 ระดับ กดปุ่ม BOOT เพื่อข้ามสถานะ");
-#endif
-  alarmBegin();
-  webBegin();
+  delay(200);
+  Serial.println("\n=== FloodAlert ESP32 v4.1.0 (Scale Model 18x18x11 cm) ===");
+
+  storeLoad();
+  Serial.printf("Config: H=%.1f, W=%.1f, D=%.1f, C=%.1f cm (Blind=%.1f cm)\n",
+                cfg.H, cfg.W, cfg.D, cfg.C, SENSOR_MIN_CM);
+
+  sensorInit();
+  alarmInit();
+  webInit(onSettingsUpdated);
 }
 
 void loop() {
-  webLoop();
-  alarmUpdate(curStatus); // รันต่อเนื่องทุกมิลลิวินาทีโดยไม่ถูกเซนเซอร์บล็อกอีกต่อไป
+  float medianDist = NAN;
+  float raw5[PING_COUNT];
 
-#if SENSOR_ENABLED
-  float d = 0.0f;
-  float raw[5];
-  if (sensorPoll(d, raw)) {
-    if (d > 0) {
-      float level = max(0.0f, settings.H - d);
-      if (!hasInitialReading) {
-        hasInitialReading = true;
-        jumpCount = 0;
-        waterLevel = level;
-        uint32_t nowMs = millis();
-        pushHistory(waterLevel, nowMs);
-        riseCmPerMin = computeRate(nowMs);
-      } else if (fabs(level - waterLevel) > LEVEL_STEP_MAX && jumpCount < 1) {
-        jumpCount++;
-      } else {
-        jumpCount = 0;
-        waterLevel = level;
-        uint32_t nowMs = millis();
-        pushHistory(waterLevel, nowMs);
-        riseCmPerMin = computeRate(nowMs);
+  if (sensorPoll(medianDist, raw5)) {
+    uint32_t nowMs = millis();
+
+    if (!isfinite(medianDist)) {
+      faultStreak++;
+      Serial.printf("RAW5(cm): %.1f, %.1f, %.1f, %.1f, %.1f | INVALID (%d/%d)\n",
+                    raw5[0], raw5, raw5, raw5, raw5,
+                    faultStreak, SENSOR_FAULT_LIMIT);
+
+      if (faultStreak >= SENSOR_FAULT_LIMIT) {
+        bool rapid = false;
+        liveState.status    = alarmEvaluate(NAN, 0.0f, true, rapid);
+        liveState.rapid     = false;
+        liveState.rateCmMin = 0.0f;
       }
-      failCount = 0;
-      sensorFault = false;
-    } else if (++failCount >= SENSOR_FAULT_LIMIT) {
-      sensorFault = true;
-    }
+    } else {
+      faultStreak = 0;
+      float rawLvl = max(0.0f, cfg.H - medianDist);
 
-    curStatus = sensorFault ? STATUS_FAULT : classifyStatus(waterLevel, riseCmPerMin);
-    Serial.printf("raw=[%.1f,%.1f,%.1f,%.1f,%.1f] dist=%.1f level=%.1f rate=%.1f status=%s\n",
-                  raw[0], raw[1], raw[2], raw[3], raw[4],
-                  d, waterLevel, riseCmPerMin, statusName(curStatus));
+      if (isfinite(lastValidLvl) && fabsf(rawLvl - lastValidLvl) > LEVEL_STEP_MAX && !spikePending) {
+        spikePending = true;
+        rawLvl = lastValidLvl;
+      } else {
+        spikePending = false;
+        lastValidLvl = rawLvl;
+      }
+
+      pushHistory(nowMs, rawLvl);
+      float rate = calcRateCmMin(nowMs, rawLvl);
+      bool rapid = false;
+      StatusCode st = alarmEvaluate(rawLvl, rate, false, rapid);
+
+      liveState.distCm     = medianDist;
+      liveState.levelCm    = rawLvl;
+      liveState.rateCmMin  = rate;
+      liveState.status     = st;
+      liveState.rapid      = rapid;
+      liveState.hasReading = true;
+
+      Serial.printf("RAW5(cm): %.1f, %.1f, %.1f, %.1f, %.1f | d=%.1f cm | h=%.1f cm | R=%.1f cm/min | status=%s%s\n",
+                    raw5[0], raw5, raw5, raw5, raw5,
+                    medianDist, rawLvl, rate, statusToStr(st), rapid ? " [RAPID]" : "");
+    }
   }
-#else
-  demoStep();
-  if (millis() - lastDemoPrint >= READ_INTERVAL_MS) {
-    lastDemoPrint = millis();
-    waterLevel = demoLevel();
-    float d = settings.H - waterLevel;
-    riseCmPerMin = 0.0f;
-    sensorFault = false;
-    curStatus = classifyStatus(waterLevel, riseCmPerMin);
-    Serial.printf("[DEMO] dist=%.1f level=%.1f status=%s\n", d, waterLevel, statusName(curStatus));
-  }
-#endif
+
+  alarmTick(liveState.status);
+  webTick();
 }

@@ -1,284 +1,240 @@
-// flood-core.js — ตรรกะหลักระบบแจ้งเตือน 4 ระดับ น้ำขึ้นเร็ว Fail-safe และการดึง API แบบไม่ซ้อนคิว (v4.1)
-
+// flood-core.js — แกนหลักคำนวณสถานะ 4 ระดับ + Hysteresis 0.3 cm + ดึง HTTP API แบบไม่ซ้อนคิว
 const Flood = {
   cfg: Config.load(),
   level: 0,
   status: null,
-  lastLoggedStatus: null,
   rapid: false,
-  fails: 0,
+  liveRate: 0,
+  latchedBase: 'normal',
+  HYST: 0.3,
+
   hist: [],
-  boardRate: null,
   log: [],
   listeners: [],
   pollTimer: null,
-  onTickCallback: null,
-  polling: false,
+  missCount: 0,
 
-  ORDER: ['normal', 'watch', 'warning', 'critical'],
-  ICON: typeof STATUS_ICON !== 'undefined' ? STATUS_ICON : {},
   TXT: {
-    normal: 'ปกติ',
-    watch: 'เฝ้าระวัง',
-    warning: 'เตือนภัย',
-    critical: 'วิกฤต! หลีกเลี่ยงพื้นที่เสี่ยง',
-    unknown: 'ไม่มีข้อมูล',
-    fault: 'เครื่อง/เซนเซอร์ขัดข้อง'
+    normal:   'ปกติ',
+    watch:    'เฝ้าระวัง',
+    warning:  'เตือนภัย',
+    critical: 'วิกฤต',
+    fault:    'เซนเซอร์ขัดข้อง',
+    unknown:  'ไม่มีข้อมูล'
   },
+
   BUZZER_TXT: {
-    normal: 'เงียบ (เขียวติดค้าง)',
-    watch: 'ดัง 0.2 วิ ทุก 2.0 วินาที (เหลืองติดค้าง)',
-    warning: 'ดัง 0.2 วิ ทุก 0.5 วินาที (แดงติดค้าง)',
-    critical: 'ดังยาวต่อเนื่อง (แดงกะพริบ 2 รอบ/วิ)',
-    fault: 'บี๊บสั้น 0.1 วิ ทุก 3.0 วิ (เหลืองสลับแดง)',
-    unknown: 'รอข้อมูลจากอุปกรณ์ ESP32'
-  },
-  COLOR: {
-    normal: '#15803d',
-    watch: '#ca8a04',
-    warning: '#c2410c',
-    critical: '#b91c1c',
-    unknown: '#475569',
-    fault: '#6d28d9'
-  },
-  RANK: { normal: 0, unknown: 0, watch: 1, warning: 2, critical: 3, fault: 3 },
-  FAIL_LIMIT: 4,
-
-  cleanHost(ip) {
-    return String(ip || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    normal:   'เงียบ',
+    watch:    'ดัง 0.2 วินาที ทุก 2.0 วินาที',
+    warning:  'ดัง 0.2 วินาที ทุก 0.5 วินาที',
+    critical: 'ดังยาวต่อเนื่อง',
+    fault:    'บี๊บสั้น 0.1 วินาที ทุก 3.0 วินาที',
+    unknown:  'รอการเชื่อมต่อบอร์ด'
   },
 
-  statusOf(l, r = 0) {
-    const c = this.cfg;
-    let idx = l >= c.C ? 3 : l >= c.D ? 2 : l >= c.W ? 1 : 0;
-    if (Number.isFinite(r) && r >= 10 && idx < 3) idx += 1;
-    return this.ORDER[idx];
-  },
+  RANK: { normal: 0, watch: 1, warning: 2, critical: 3, fault: 4, unknown: -1 },
 
   isSpecial() {
-    return this.status === 'unknown' || this.status === 'fault';
+    return this.status === 'fault' || this.status === 'unknown';
   },
 
   onUpdate(fn) {
     this.listeners.push(fn);
   },
 
-  emit(info) {
-    this.listeners.forEach(fn => {
-      try { fn(info); } catch (e) { console.error(e); }
-    });
+  notify(changed) {
+    this.listeners.forEach(fn => fn({ changed }));
   },
 
-  setLevel(l, statusOverride, rapidOverride) {
-    const v = Number(l);
-    if (!Number.isFinite(v)) return;
-    const prevLevel = this.level;
-    this.level = Math.max(0, v);
-
-    // ในโหมดจำลอง หากผู้ใช้ลากสไลเดอร์ลดระดับน้ำลงเอง ไม่ให้นำความชันขาขึ้นเก่ามาคิดซ้ำ
-    let curRate = this.rateValue();
-    if (this.cfg.mode === 'demo' && this.level < prevLevel - 0.5) {
-      curRate = 0;
-    }
-    this.rapid = typeof rapidOverride === 'boolean' ? rapidOverride : (curRate >= 10);
-
-    const prev = this.status;
-    const prevReal = prev === 'unknown' ? this.lastLoggedStatus : prev;
-    const s = this.ORDER.includes(statusOverride) ? statusOverride : this.statusOf(this.level, curRate);
-    const uiChanged = s !== prev;
-    this.status = s;
-
-    let logChanged = false;
-    if (s !== this.lastLoggedStatus) {
-      this.lastLoggedStatus = s;
-      this.log.unshift({ t: new Date(), level: this.level, s, rapid: this.rapid });
-      if (this.log.length > 50) this.log.pop();
-      logChanged = true;
-    }
-
-    this.emit({ changed: uiChanged || logChanged, prev: prevReal });
-  },
-
-  setState(s) {
-    // ในโหมดจำลอง หากกดปุ่มจำลองเซนเซอร์ขัดข้องซ้ำอีกครั้ง ให้สลับกลับสู่สถานะระดับน้ำปกติ
-    if (s === 'fault' && this.status === 'fault' && this.cfg.mode === 'demo') {
-      this.setLevel(this.level);
-      return;
-    }
-
-    const prev = this.status;
-    const uiChanged = s !== prev;
-    this.status = s;
-    this.rapid = false;
-
-    let logChanged = false;
-    if (s === 'fault' && this.lastLoggedStatus !== 'fault') {
-      this.lastLoggedStatus = 'fault';
-      this.log.unshift({ t: new Date(), level: null, s: 'fault', rapid: false });
-      if (this.log.length > 50) this.log.pop();
-      logChanged = true;
-    }
-
-    this.emit({ changed: uiChanged || logChanged, prev });
-  },
-
-  record() {
-    if (!this.status || this.isSpecial()) return;
-    this.hist.push({ t: new Date(), v: this.level, r: this.rateValue(), s: this.status });
+  pushHist(v) {
+    const now = new Date();
+    this.hist.push({ t: now, v: +v.toFixed(1), s: this.status || 'normal', r: this.rateValue() });
     if (this.hist.length > 720) this.hist.shift();
   },
 
   rateValue() {
-    return this.cfg.mode === 'live' && Number.isFinite(this.boardRate) ? this.boardRate : this.rate();
+    if (this.cfg.mode === 'live') {
+      return Number.isFinite(this.liveRate) ? this.liveRate : 0;
+    }
+    if (this.hist.length < 2) return 0;
+    const now = this.hist[this.hist.length - 1];
+    for (let i = 0; i < this.hist.length - 1; i++) {
+      const dtSec = (now.t - this.hist[i].t) / 1000;
+      if (dtSec >= 4 && dtSec <= 60) {
+        const dh = now.v - this.hist[i].v;
+        return dh > 0 ? +((dh / dtSec) * 60).toFixed(1) : 0;
+      }
+    }
+    return 0;
   },
 
-  rate() {
-    const h = this.hist;
-    if (h.length < 2) return 0;
-    const last = h[h.length - 1];
-    const prev = h[h.length - 2];
+  evalDemoStatus(lvl, rate) {
+    const c = this.cfg;
+    const wDown = Math.max(0, c.W - this.HYST);
+    const dDown = Math.max(0, c.D - this.HYST);
+    const cDown = Math.max(0, c.C - this.HYST);
+    const curRank = this.RANK[this.latchedBase] ?? 0;
 
-    // ถ้าระดับน้ำกำลังลดลงเทียบกับจุดก่อนหน้า ให้คืนค่าอัตราการลดลงตามจริง ไม่ย้อนไปเทียบค่าต่ำสุดก่อนจุดพีค
-    if (last.v < prev.v - 0.2) {
-      const dtDrop = (last.t - prev.t) / 60000;
-      return dtDrop >= 0.02 ? (last.v - prev.v) / dtDrop : 0;
+    if (lvl >= c.C || (curRank === 3 && lvl >= cDown)) {
+      this.latchedBase = 'critical';
+    } else if (lvl >= c.D || (curRank >= 2 && lvl >= dDown)) {
+      this.latchedBase = 'warning';
+    } else if (lvl >= c.W || (curRank >= 1 && lvl >= wDown)) {
+      this.latchedBase = 'watch';
+    } else {
+      this.latchedBase = 'normal';
     }
 
-    let startIdx = h.length - 2;
-    for (let i = h.length - 2; i >= 0; i--) {
-      if (h[i].v > h[i + 1].v + 1.0) break; // หยุดที่จุดกลับตัวหลังจากการลดระดับน้ำ
-      const ageMs = last.t - h[i].t;
-      if (ageMs > 60000) break;
-      startIdx = i;
-    }
-
-    const ref = h[startIdx];
-    const dtMin = (last.t - ref.t) / 60000;
-    return dtMin >= 0.05 ? (last.v - ref.v) / dtMin : 0;
+    const rapid = rate >= 10;
+    const order = ['normal', 'watch', 'warning', 'critical'];
+    let idx = order.indexOf(this.latchedBase);
+    if (rapid && idx < 3) idx += 1;
+    return { status: order[idx], rapid };
   },
 
-  exportCSV() {
-    const rows = [['เวลา', 'ระดับน้ำ (cm)', 'อัตราน้ำขึ้น (cm/นาที)', 'สถานะ']];
-    this.hist.forEach(p => {
-      rows.push([
-        fmtTime(p.t),
-        p.v.toFixed(1),
-        p.r.toFixed(1),
-        this.TXT[p.s] || 'ปกติ'
-      ]);
-    });
-    downloadCSV('floodalert_history.csv', rows);
-  },
-
-  timeoutSignal(ms) {
-    if (AbortSignal.timeout) return AbortSignal.timeout(ms);
-    const c = new AbortController();
-    setTimeout(() => c.abort(), ms);
-    return c.signal;
-  },
-
-  async poll() {
-    if (this.cfg.mode !== 'live') return true;
-    const host = this.cleanHost(this.cfg.ip);
-    if (!host) {
-      if (this.status !== 'unknown') this.setState('unknown');
+  recordLog(prevStatus, prevRapid) {
+    if (prevStatus === null && (this.status === 'normal' || this.status === 'unknown')) {
       return false;
     }
+    if (this.status === prevStatus && this.rapid === prevRapid) {
+      return false;
+    }
+    const lvlVal = this.isSpecial() ? null : this.level;
+    this.log.unshift({ t: new Date(), level: lvlVal, s: this.status, rapid: this.rapid });
+    if (this.log.length > 100) this.log.pop();
+    return true;
+  },
 
+  setLevel(v) {
+    const prevS = this.status;
+    const prevR = this.rapid;
+    const prevLvl = this.level;
+
+    this.level = Math.max(0, +(+v).toFixed(1));
+    if (this.level < prevLvl) {
+      this.hist = [];
+    }
+    this.pushHist(this.level);
+
+    const rate = this.rateValue();
+    const res = this.evalDemoStatus(this.level, rate);
+    this.status = res.status;
+    this.rapid = res.rapid;
+    if (this.hist.length) {
+      this.hist[this.hist.length - 1].s = this.status;
+      this.hist[this.hist.length - 1].r = rate;
+    }
+
+    const changed = this.recordLog(prevS, prevR);
+    this.notify(changed);
+  },
+
+  setState(st) {
+    const prevS = this.status;
+    const prevR = this.rapid;
+    this.status = st;
+    this.rapid = false;
+    const changed = this.recordLog(prevS, prevR);
+    this.notify(changed);
+  },
+
+  saveConfig(nextCfg) {
+    const prevMode = this.cfg.mode;
+    this.cfg = { ...this.cfg, ...nextCfg };
+    Config.save(this.cfg);
+    this.latchedBase = 'normal';
+
+    if (this.cfg.mode === 'live' && this.cfg.ip) {
+      const q = `h=${this.cfg.H}&w=${this.cfg.W}&d=${this.cfg.D}&c=${this.cfg.C}`;
+      fetch(`http://${this.cfg.ip}/set?${q}`, { mode: 'cors', cache: 'no-store' }).catch(() => {});
+      if (prevMode !== 'live') {
+        this.hist = [];
+        this.missCount = 0;
+        this.setState('unknown');
+      }
+    } else {
+      const capped = Math.min(this.level, Math.max(0, this.cfg.H - 3));
+      this.setLevel(capped);
+    }
+  },
+
+  async fetchOnce() {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 3500);
     try {
-      const r = await fetch(`http://${host}/api`, {
-        signal: this.timeoutSignal(3500),
+      const res = await fetch(`http://${this.cfg.ip}/api`, {
+        signal: ctrl.signal,
         cache: 'no-store'
       });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const d = await r.json();
-      this.fails = 0;
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json();
 
-      if (Number.isFinite(d.h) && Number.isFinite(d.w) && Number.isFinite(d.d) && Number.isFinite(d.c)) {
-        Object.assign(this.cfg, { H: d.h, W: d.w, D: d.d, C: d.c });
+      this.missCount = 0;
+      if ([d.h, d.w, d.d, d.c].every(Number.isFinite)) {
+        this.cfg.H = d.h;
+        this.cfg.W = d.w;
+        this.cfg.D = d.d;
+        this.cfg.C = d.c;
+        Config.save(this.cfg);
       }
 
-      if (d.status === 'fault' || d.status === 'error' || d.level == null) {
-        this.setState('fault');
-        return true;
+      const prevS = this.status;
+      const prevR = this.rapid;
+
+      if (d.status === 'fault' || d.level == null) {
+        this.status = 'fault';
+        this.rapid = false;
+        this.liveRate = 0;
+      } else {
+        this.level = +(+d.level).toFixed(1);
+        this.status = d.status || 'normal';
+        this.rapid = !!d.rapid;
+        this.liveRate = Number.isFinite(d.rate) ? +(+d.rate).toFixed(1) : 0;
+        this.pushHist(this.level);
       }
 
-      this.boardRate = Number(d.rate);
-      const v = Number(d.level);
-      if (!Number.isFinite(v)) throw new Error('ข้อมูลระดับน้ำไม่ถูกต้อง');
-      this.setLevel(v, d.status, Boolean(d.rapid));
+      const changed = this.recordLog(prevS, prevR);
+      this.notify(changed);
       return true;
     } catch {
-      if (++this.fails >= this.FAIL_LIMIT && this.status !== 'unknown') {
+      this.missCount += 1;
+      if (this.missCount >= 2 && this.status !== 'unknown') {
         this.setState('unknown');
       }
       return false;
-    }
-  },
-
-  saveConfig(c) {
-    const cleanCfg = { ...c, ip: this.cleanHost(c.ip) };
-    const modeChanged = cleanCfg.mode !== this.cfg.mode;
-    Object.assign(this.cfg, cleanCfg);
-    Config.save(this.cfg);
-
-    if (typeof Simulator !== 'undefined' && Simulator.stop) Simulator.stop();
-    this.fails = 0;
-    this.boardRate = null;
-    this.level = Math.min(this.level, Math.max(0, cleanCfg.H - 3));
-
-    if (modeChanged) {
-      this.hist = [];
-      this.log = [];
-      this.lastLoggedStatus = null;
-      if (cleanCfg.mode === 'live') this.setState('unknown');
-      else this.setLevel(this.level);
-    } else if (this.isSpecial() && cleanCfg.mode !== 'live') {
-      this.setLevel(this.level);
-    } else if (cleanCfg.mode === 'demo') {
-      this.setLevel(this.level);
-    } else {
-      this.emit({ changed: false, prev: this.status });
-    }
-
-    if (cleanCfg.mode === 'live' && cleanCfg.ip) {
-      fetch(`http://${cleanCfg.ip}/set?h=${cleanCfg.H}&w=${cleanCfg.W}&d=${cleanCfg.D}&c=${cleanCfg.C}`, {
-        signal: this.timeoutSignal(3500),
-        cache: 'no-store'
-      })
-        .catch(() => {})
-        .finally(() => {
-          if (!this.polling && this.onTickCallback) {
-            clearTimeout(this.pollTimer);
-            this.runCycle();
-          }
-        });
-    }
-  },
-
-  async runCycle() {
-    if (this.polling) return;
-    this.polling = true;
-    try {
-      const ok = await this.poll();
-      if (this.cfg.mode === 'demo' && !this.isSpecial()) {
-        this.setLevel(this.level);
-      }
-      this.record();
-      if (this.onTickCallback) this.onTickCallback(ok);
     } finally {
-      this.polling = false;
-      clearTimeout(this.pollTimer);
-      this.pollTimer = setTimeout(() => this.runCycle(), 2000);
+      clearTimeout(tid);
     }
   },
 
   start(onTick) {
-    this.onTickCallback = onTick;
-    if (this.cfg.mode === 'live' && !this.status) {
-      this.setState('unknown');
-    }
     clearTimeout(this.pollTimer);
-    this.runCycle();
+    const runCycle = async () => {
+      let ok = true;
+      if (this.cfg.mode === 'live' && this.cfg.ip) {
+        ok = await this.fetchOnce();
+      } else if (!this.isSpecial()) {
+        this.pushHist(this.level);
+      }
+      if (onTick) onTick(ok);
+      this.pollTimer = setTimeout(runCycle, 2000);
+    };
+    runCycle();
+  },
+
+  exportCSV() {
+    const header = 'เวลา,ระดับน้ำ (cm),ระยะหัววัด (cm),อัตราน้ำขึ้น (cm/min),สถานะ\n';
+    const rows = this.hist.map(p => {
+      const dist = Math.max(0, this.cfg.H - p.v).toFixed(1);
+      const stTxt = this.TXT[p.s || this.status || 'normal'] || 'ปกติ';
+      return `${fmtTime(p.t)},${p.v.toFixed(1)},${dist},${(p.r || 0).toFixed(1)},${stTxt}`;
+    }).join('\n');
+
+    const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'floodalert_history.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
   }
 };

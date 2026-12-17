@@ -1,110 +1,87 @@
-// alarm.cpp ควบคุมไฟ LED 3 ดวงและบัซเซอร์แบบล็อกจุดเริ่มจังหวะ (ไม่เพี้ยนและไม่กลืนจังหวะไฟกะพริบ)
 #include <Arduino.h>
 #include <math.h>
 #include "config.h"
+#include "store.h"
 #include "alarm.h"
 
-#define HYSTERESIS_CM 0.3f
+static StatusCode latchedBase = ST_NORMAL;
 
-static int          latchedBase     = 0;
-static int          lastBuzzFreq    = -1;
-static WaterStatus  activeStatus    = STATUS_NORMAL;
-static unsigned long statusStartMs  = 0;
-
-WaterStatus classifyStatus(float level, float rate) {
-  // ขาขึ้น: เปลี่ยนสถานะทันทีที่แตะเกณฑ์ W (10), D (20), C (30)
-  if      (level >= settings.C) latchedBase = 3;
-  else if (level >= settings.D) latchedBase = max(latchedBase, 2);
-  else if (level >= settings.W) latchedBase = max(latchedBase, 1);
-
-  // ขาลง: ลดระดับเมื่อต่ำกว่าเกณฑ์ลงมาเกิน 0.3 cm (9.7, 19.7, 29.7 cm) ป้องกันการแกว่งที่จุดตัด
-  if (latchedBase == 3 && level < settings.C - HYSTERESIS_CM) {
-    latchedBase = (level >= settings.D) ? 2 : (level >= settings.W) ? 1 : 0;
-  }
-  if (latchedBase == 2 && level < settings.D - HYSTERESIS_CM) {
-    latchedBase = (level >= settings.W) ? 1 : 0;
-  }
-  if (latchedBase == 1 && level < settings.W - HYSTERESIS_CM) {
-    latchedBase = 0;
-  }
-
-  int s = latchedBase;
-  if (isfinite(rate) && rate >= RATE_ALERT_CM_PER_MIN && s < 3) {
-    s += 1;
-  }
-  return static_cast<WaterStatus>(s);
-}
-
-const char* statusName(WaterStatus s) {
-  switch (s) {
-    case STATUS_WATCH:    return "watch";
-    case STATUS_WARNING:  return "warning";
-    case STATUS_CRITICAL: return "critical";
-    case STATUS_FAULT:    return "fault";
-    default:              return "normal";
-  }
-}
-
-static void buzzerSet(int freq) {
-  if (freq == lastBuzzFreq) return;
-  lastBuzzFreq = freq;
-#if BUZZER_PASSIVE
-  #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcWriteTone(PIN_BUZZER, freq);
-  #else
-  ledcWriteTone(BUZZER_CHANNEL, freq);
-  #endif
-#else
-  digitalWrite(PIN_BUZZER, freq > 0 ? HIGH : LOW);
-#endif
-}
-
-void alarmBegin() {
+void alarmInit() {
   pinMode(PIN_LED_G, OUTPUT);
   pinMode(PIN_LED_Y, OUTPUT);
   pinMode(PIN_LED_R, OUTPUT);
-#if BUZZER_PASSIVE
-  #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcAttach(PIN_BUZZER, 2000, 8);
-  #else
-  ledcSetup(BUZZER_CHANNEL, 2000, 8);
-  ledcAttachPin(PIN_BUZZER, BUZZER_CHANNEL);
-  #endif
-#else
   pinMode(PIN_BUZZER, OUTPUT);
-#endif
-  buzzerSet(0);
-  statusStartMs = millis();
+
+  digitalWrite(PIN_LED_G, HIGH);
+  digitalWrite(PIN_LED_Y, LOW);
+  digitalWrite(PIN_LED_R, LOW);
+  digitalWrite(PIN_BUZZER, LOW);
 }
 
-void alarmUpdate(WaterStatus s) {
-  unsigned long now = millis();
-  if (s != activeStatus) {
-    activeStatus  = s;
-    statusStartMs = now; // เริ่มนับจังหวะแรกทันทีที่เปลี่ยนสถานะ
-  }
-  unsigned long elapsed = now - statusStartMs;
+void alarmResetLatch() {
+  latchedBase = ST_NORMAL;
+}
 
-  if (s == STATUS_FAULT) {
-    // เครื่องขัดข้อง: เหลืองสลับแดงทุก 0.5 วินาที และบี๊บสั้น 0.1 วินาที ทุก 3.0 วินาทีเป๊ะ
-    bool phase = ((elapsed / 500UL) % 2UL) == 0;
+StatusCode alarmEvaluate(float levelCm, float rateCmMin, bool isFault, bool &outRapid) {
+  if (isFault || !isfinite(levelCm)) {
+    outRapid = false;
+    return ST_FAULT;
+  }
+
+  const float wUp = cfg.W, wDown = max(0.0f, cfg.W - HYSTERESIS_CM);
+  const float dUp = cfg.D, dDown = max(0.0f, cfg.D - HYSTERESIS_CM);
+  const float cUp = cfg.C, cDown = max(0.0f, cfg.C - HYSTERESIS_CM);
+
+  if (levelCm >= cUp || (latchedBase == ST_CRITICAL && levelCm >= cDown)) {
+    latchedBase = ST_CRITICAL;
+  } else if (levelCm >= dUp || (latchedBase >= ST_WARNING && levelCm >= dDown)) {
+    latchedBase = ST_WARNING;
+  } else if (levelCm >= wUp || (latchedBase >= ST_WATCH && levelCm >= wDown)) {
+    latchedBase = ST_WATCH;
+  } else {
+    latchedBase = ST_NORMAL;
+  }
+
+  outRapid = isfinite(rateCmMin) && (rateCmMin >= RATE_ALERT_CM_MIN);
+  StatusCode finalSt = latchedBase;
+  if (outRapid && finalSt < ST_CRITICAL) {
+    finalSt = static_cast<StatusCode>(static_cast<uint8_t>(finalSt) + 1);
+  }
+  return finalSt;
+}
+
+void alarmTick(StatusCode st) {
+  uint32_t t = millis();
+
+  if (st == ST_FAULT) {
+    bool alt = ((t / 500UL) % 2UL) != 0;
     digitalWrite(PIN_LED_G, LOW);
-    digitalWrite(PIN_LED_Y, phase ? HIGH : LOW);
-    digitalWrite(PIN_LED_R, phase ? LOW  : HIGH);
-    buzzerSet(((elapsed % 3000UL) < 100UL) ? FREQ_FAULT : 0);
+    digitalWrite(PIN_LED_Y, alt ? HIGH : LOW);
+    digitalWrite(PIN_LED_R, alt ? LOW  : HIGH);
+    digitalWrite(PIN_BUZZER, ((t % 3000UL) < 100UL) ? HIGH : LOW);
     return;
   }
 
-  bool critBlink = ((elapsed / 250UL) % 2UL) == 0; // วิกฤต: แดงติด 0.25 วิ สลับดับ 0.25 วิ (2 รอบ/วิ)
-  bool slowBeep  = (elapsed % 2000UL) < 200UL;     // เฝ้าระวัง: ดัง 0.2 วิ ทุก 2.0 วินาทีเป๊ะ
-  bool fastBeep  = (elapsed % 500UL)  < 200UL;     // เตือนภัย: ดัง 0.2 วิ ทุก 0.5 วินาทีเป๊ะ
+  bool critBlink = ((t / 250UL) % 2UL) != 0; // 2 Hz
+  bool slowBeep  = (t % 2000UL) < 200UL;     // 0.2 s ทุก 2.0 s
+  bool fastBeep  = (t % 500UL)  < 200UL;     // 0.2 s ทุก 0.5 s
 
-  digitalWrite(PIN_LED_G, (s == STATUS_NORMAL) ? HIGH : LOW);
-  digitalWrite(PIN_LED_Y, (s == STATUS_WATCH)  ? HIGH : LOW);
-  digitalWrite(PIN_LED_R, (s == STATUS_WARNING || (s == STATUS_CRITICAL && critBlink)) ? HIGH : LOW);
+  digitalWrite(PIN_LED_G, (st == ST_NORMAL) ? HIGH : LOW);
+  digitalWrite(PIN_LED_Y, (st == ST_WATCH)  ? HIGH : LOW);
+  digitalWrite(PIN_LED_R, (st == ST_WARNING || (st == ST_CRITICAL && critBlink)) ? HIGH : LOW);
 
-  if      (s == STATUS_CRITICAL)             buzzerSet(FREQ_CRITICAL);
-  else if (s == STATUS_WARNING && fastBeep)  buzzerSet(FREQ_WARNING);
-  else if (s == STATUS_WATCH   && slowBeep)  buzzerSet(FREQ_WATCH);
-  else                                       buzzerSet(0);
+  bool buzz = (st == ST_WATCH   && slowBeep) ||
+              (st == ST_WARNING && fastBeep) ||
+              (st == ST_CRITICAL);
+  digitalWrite(PIN_BUZZER, buzz ? HIGH : LOW);
+}
+
+const char* statusToStr(StatusCode st) {
+  switch (st) {
+    case ST_NORMAL:   return "normal";
+    case ST_WATCH:    return "watch";
+    case ST_WARNING:  return "warning";
+    case ST_CRITICAL: return "critical";
+    default:          return "fault";
+  }
 }

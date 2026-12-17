@@ -1,112 +1,101 @@
-// sensor.cpp ยิงคลื่นทีละนัดทุก 100 ms และจับเวลาขา ECHO ด้วย Hardware Interrupt (บล็อกซีพียู 0 ms)
 #include <Arduino.h>
+#include <math.h>
 #include "config.h"
 #include "sensor.h"
 
-static volatile uint32_t echoRiseUs   = 0;
-static volatile uint32_t echoPulseUs  = 0;
-static volatile bool     echoCaptured = false;
-
-static float         rawBuf[5];
-static int           sampleIdx   = 0;
-static bool          waitingEcho = false;
-static unsigned long lastPingMs  = 0;
-
-static const unsigned long PING_GAP_MS     = READ_INTERVAL_MS / 5UL; // 100 ms ต่อนัด (ครบ 5 นัด = 500 ms)
-static const unsigned long ECHO_TIMEOUT_MS = 45UL;                   // รอผลสะท้อนสูงสุด 45 ms แบบไม่บล็อกลูป
+static volatile uint32_t isrStartUs = 0;
+static volatile uint32_t isrEndUs   = 0;
+static volatile bool     isrDone    = false;
 
 void IRAM_ATTR onEchoChange() {
   uint32_t now = micros();
   if (digitalRead(PIN_ECHO) == HIGH) {
-    echoRiseUs = now;
-  } else if (echoRiseUs > 0 && !echoCaptured) {
-    echoPulseUs = now - echoRiseUs;
-    echoCaptured = true;
+    isrStartUs = now;
+  } else {
+    isrEndUs = now;
+    isrDone  = true;
   }
 }
 
-static float computeMedian5(const float inRaw[5]) {
-  float v[5];
-  int n = 0;
-  for (int i = 0; i < 5; i++) {
-    float d = inRaw[i];
-    if (d >= SENSOR_MIN_CM && d <= SENSOR_MAX_CM) {
-      v[n++] = d;
-    }
-  }
-  if (n < 3) return -1.0f;
+static float    rawBuf[PING_COUNT];
+static uint8_t  pingIdx     = 0;
+static bool     burstActive = false;
+static bool     waitingEcho = false;
+static uint32_t lastPingMs  = 0;
+static uint32_t lastCycleMs = 0;
 
-  for (int i = 1; i < n; i++) {
-    float key = v[i];
-    int j = i - 1;
-    while (j >= 0 && v[j] > key) { v[j + 1] = v[j]; j--; }
-    v[j + 1] = key;
-  }
-  return (n % 2 == 1) ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2.0f;
-}
-
-static void triggerOnce() {
-  echoRiseUs   = 0;
-  echoPulseUs  = 0;
-  echoCaptured = false;
-
-  digitalWrite(PIN_TRIG, LOW);  delayMicroseconds(2);
-  digitalWrite(PIN_TRIG, HIGH); delayMicroseconds(10);
-  digitalWrite(PIN_TRIG, LOW);
-
-  lastPingMs  = millis();
-  waitingEcho = true;
-}
-
-void sensorBegin() {
+void sensorInit() {
   pinMode(PIN_TRIG, OUTPUT);
   digitalWrite(PIN_TRIG, LOW);
   pinMode(PIN_ECHO, INPUT);
   attachInterrupt(digitalPinToInterrupt(PIN_ECHO), onEchoChange, CHANGE);
-  sampleIdx   = 0;
-  waitingEcho = false;
-  lastPingMs  = millis() - PING_GAP_MS;
+  lastCycleMs = millis() - READ_INTERVAL_MS;
 }
 
-bool sensorPoll(float &distOut, float rawOut[5]) {
-  unsigned long now = millis();
-
-  if (!waitingEcho) {
-    if (now - lastPingMs >= PING_GAP_MS) {
-      triggerOnce();
+static float calcMedianValid(const float raw[PING_COUNT]) {
+  float valid[PING_COUNT];
+  int n = 0;
+  for (int i = 0; i < PING_COUNT; ++i) {
+    if (raw[i] >= SENSOR_MIN_CM && raw[i] <= SENSOR_MAX_CM) {
+      valid[n++] = raw[i];
     }
-    return false;
+  }
+  if (n < 3) return NAN;
+
+  for (int i = 1; i < n; ++i) {
+    float key = valid[i];
+    int j = i - 1;
+    while (j >= 0 && valid[j] > key) {
+      valid[j + 1] = valid[j];
+      --j;
+    }
+    valid[j + 1] = key;
+  }
+  return (n % 2 == 1) ? valid[n / 2] : (valid[n / 2 - 1] + valid[n / 2]) * 0.5f;
+}
+
+bool sensorPoll(float &outMedianDistCm, float outRaw5[PING_COUNT]) {
+  uint32_t now = millis();
+
+  if (!burstActive) {
+    if (now - lastCycleMs < READ_INTERVAL_MS) return false;
+    lastCycleMs = now;
+    burstActive = true;
+    pingIdx     = 0;
+    waitingEcho = false;
   }
 
-  // เก็บผลเมื่อได้รับพัลส์สะท้อนกลับแล้ว หรือครบเวลา Timeout 45 ms (เช่น กรณีถอดสาย ECHO)
-  if (echoCaptured || (now - lastPingMs >= ECHO_TIMEOUT_MS)) {
-    noInterrupts();
-    bool got = echoCaptured;
-    uint32_t pulseUs = echoPulseUs;
-    interrupts();
+  if (!waitingEcho && (pingIdx == 0 || (now - lastPingMs >= PING_GAP_MS))) {
+    isrDone = false;
+    digitalWrite(PIN_TRIG, LOW);
+    delayMicroseconds(2);
+    digitalWrite(PIN_TRIG, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(PIN_TRIG, LOW);
+    lastPingMs  = now;
+    waitingEcho = true;
+  }
 
-    waitingEcho = false;
-    float d = (got && pulseUs > 0 && pulseUs <= 30000UL)
-              ? (pulseUs * SOUND_SPEED_CM_US / 2.0f)
-              : -1.0f;
-
-    rawBuf[sampleIdx++] = d;
-    if (sampleIdx >= 5) {
-      sampleIdx = 0;
-      if (rawOut != nullptr) {
-        for (int i = 0; i < 5; i++) rawOut[i] = rawBuf[i];
+  if (waitingEcho && (isrDone || (now - lastPingMs >= ECHO_TIMEOUT_MS))) {
+    float d = -1.0f;
+    if (isrDone) {
+      uint32_t s = isrStartUs;
+      uint32_t e = isrEndUs;
+      if (e >= s) {
+        d = ((e - s) * SOUND_SPEED_CM_US) * 0.5f;
       }
-      distOut = computeMedian5(rawBuf);
+    }
+    rawBuf[pingIdx++] = d;
+    waitingEcho = false;
+
+    if (pingIdx >= PING_COUNT) {
+      burstActive = false;
+      for (int i = 0; i < PING_COUNT; ++i) {
+        outRaw5[i] = rawBuf[i];
+      }
+      outMedianDistCm = calcMedianValid(rawBuf);
       return true;
     }
   }
   return false;
-}
-
-float readDistanceCm(float rawOut[5]) {
-  float d = -1.0f;
-  while (!sensorPoll(d, rawOut)) {
-    delay(1);
-  }
-  return d;
 }

@@ -1,4 +1,17 @@
-// webapi.h  ส่วนเชื่อม Wi-Fi และให้เว็บ/แอปดึงข้อมูล
 #pragma once
-void webBegin();   // ต่อ WiFi และเปิดเซิร์ฟเวอร์
-void webLoop();    // เรียกใน loop() ตลอดเวลา
+#include <Arduino.h>
+#include "config.h"
+
+struct LiveState {
+  float      levelCm;
+  float      distCm;
+  float      rateCmMin;
+  StatusCode status;
+  bool       rapid;
+  bool       hasReading;
+};
+
+extern LiveState liveState;
+
+void webInit(void (*onSettingsChanged)());
+void webTick();

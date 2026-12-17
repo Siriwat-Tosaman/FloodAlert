@@ -1,7 +1,7 @@
-// config.js — จัดการค่าตั้ง 4 ระดับ (H=90, W=10, D=20, C=30) และดักเงื่อนไขโซนบอด 20 cm
+// config.js — จัดการค่าตั้ง 4 ระดับสำหรับโมเดลหลัก 18x18x11 cm (H=30, W=3, D=6, C=9 cm)
 const Config = {
-  KEY: 'floodalert_v4',
-  defaults: { mode: 'demo', ip: '', H: 90, W: 10, D: 20, C: 30 },
+  KEY: 'floodalert_v4_model',
+  defaults: { mode: 'demo', ip: '', H: 30, W: 3, D: 6, C: 9 },
 
   cleanIp(raw) {
     return String(raw || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
@@ -45,7 +45,7 @@ const SettingsForm = {
   },
 
   validate(c) {
-    const MIN_BLIND_CM = 3; // ใช้ 3 cm สำหรับ HC-SR04 (เปลี่ยนเป็น 20 เมื่อใช้ JSN-SR04T)
+    const MIN_BLIND_CM = 3; // โซนบอด HC-SR04 = 3 cm (เปลี่ยนเป็น 20 เมื่อใช้ JSN-SR04T)
     if (![c.H, c.W, c.D, c.C].every(v => Number.isFinite(v))) {
       return 'กรุณากรอกค่าตัวเลขของความสูง H และเกณฑ์ W, D, C ให้ครบถ้วน';
     }
