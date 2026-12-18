@@ -4,8 +4,8 @@
 // =====================================================================
 // ตั้งค่าเครือข่าย Wi-Fi 2.4 GHz (แก้ไขเฉพาะในเครื่อง ห้ามนำรหัสจริงขึ้น GitHub)
 // =====================================================================
-#define WIFI_SSID  "YOUR_WIFI_SSID"
-#define WIFI_PASS  "YOUR_WIFI_PASSWORD"
+#define WIFI_SSID  "SRWTSMWF"
+#define WIFI_PASS  "gueng.in.th"
 #define MDNS_NAME  "floodalert"
 
 // เลือกชนิดหัววัด: 0 = HC-SR04 (ชุดแบบจำลองหลัก), 1 = JSN-SR04T (รุ่นกันน้ำ)
