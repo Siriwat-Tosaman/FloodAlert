@@ -5,6 +5,9 @@ function createLevelChart(canvasEl, heightPx) {
   }
   if (heightPx) canvasEl.parentElement.style.minHeight = heightPx + 'px';
 
+  const dashLong = Array.of(6, 4);
+  const dashShort = Array.of(4, 4);
+
   const chart = new Chart(canvasEl.getContext('2d'), {
     type: 'line',
     data: {
@@ -25,7 +28,7 @@ function createLevelChart(canvasEl, heightPx) {
           data: [],
           borderColor: '#d97706',
           borderWidth: 1.5,
-          borderDash:,
+          borderDash: dashLong,
           pointRadius: 0,
           fill: false
         },
@@ -34,7 +37,7 @@ function createLevelChart(canvasEl, heightPx) {
           data: [],
           borderColor: '#ea580c',
           borderWidth: 1.5,
-          borderDash:,
+          borderDash: dashLong,
           pointRadius: 0,
           fill: false
         },
@@ -43,7 +46,7 @@ function createLevelChart(canvasEl, heightPx) {
           data: [],
           borderColor: '#dc2626',
           borderWidth: 1.8,
-          borderDash:,
+          borderDash: dashShort,
           pointRadius: 0,
           fill: false
         }
@@ -80,15 +83,16 @@ function createLevelChart(canvasEl, heightPx) {
       const pts = Flood.hist.slice(-90);
       const c = Flood.cfg;
       const n = pts.length;
+      const [dsLevel, dsW, dsD, dsC] = chart.data.datasets;
 
       chart.data.labels = pts.map(p => fmtTime(p.t));
-      chart.data.datasets[0].data = pts.map(p => p.v);
-      chart.data.datasets.data = Array(n).fill(c.W);
-      chart.data.datasets.data = Array(n).fill(c.D);
-      chart.data.datasets.data = Array(n).fill(c.C);
-      chart.data.datasets.label = `เฝ้าระวัง (${c.W} cm)`;
-      chart.data.datasets.label = `เตือนภัย (${c.D} cm)`;
-      chart.data.datasets.label = `วิกฤต (${c.C} cm)`;
+      dsLevel.data = pts.map(p => p.v);
+      dsW.data = Array(n).fill(c.W);
+      dsD.data = Array(n).fill(c.D);
+      dsC.data = Array(n).fill(c.C);
+      dsW.label = `เฝ้าระวัง (${c.W} cm)`;
+      dsD.label = `เตือนภัย (${c.D} cm)`;
+      dsC.label = `วิกฤต (${c.C} cm)`;
 
       chart.options.scales.y.suggestedMax = Math.max(Math.ceil(c.C * 1.3), 12);
       chart.update('none');

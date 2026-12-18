@@ -1,4 +1,4 @@
-// web-main.js — ควบคุมหน้าเว็บไซต์หลัก 5 หน้า ถังน้ำจำลอง ไฟ LED 3 ดวง และการส่งออกไฟล์ CSV
+// web-main.js — ควบคุมหน้าเว็บไซต์หลัก 5 หน้า ถังน้ำจำลอง ไฟ LED 3 ดวง และการส่งออกไฟล์ CSV (v4.1)
 const graph = createLevelChart(byId('chart'), 240);
 
 function route() {
@@ -75,8 +75,8 @@ Flood.onUpdate(({ changed }) => {
   qsa('.js-w-txt').forEach(e => { e.textContent = c.W; });
   qsa('.js-d-txt').forEach(e => { e.textContent = c.D; });
   qsa('.js-c-txt').forEach(e => { e.textContent = c.C; });
-  qsa('.js-d-minus').forEach(e => { e.textContent = (c.D - 0.1).toFixed(1); });
-  qsa('.js-c-minus').forEach(e => { e.textContent = (c.C - 0.1).toFixed(1); });
+  qsa('.js-d-minus').forEach(e => { e.textContent = Math.max(0, c.D - 0.1).toFixed(1); });
+  qsa('.js-c-minus').forEach(e => { e.textContent = Math.max(0, c.C - 0.1).toFixed(1); });
 
   qsa('.sBadge').forEach(e => {
     e.className = 'status-badge lg sBadge status-' + s;
@@ -86,7 +86,8 @@ Flood.onUpdate(({ changed }) => {
   byId('rapidTxt').classList.toggle('show', Flood.rapid && !special);
 
   byId('water').style.height = special ? '0%' : Math.min((Flood.level / c.H) * 100, 100) + '%';
-  if ($('blindZone')) $('blindZone').style.height = Math.min((3 / c.H) * 100, 50) + '%';
+  const bz = byId('blindZone');
+  if (bz) bz.style.height = Math.min((3 / c.H) * 100, 50) + '%';
   byId('mW').style.bottom = (c.W / c.H) * 100 + '%';
   byId('mD').style.bottom = (c.D / c.H) * 100 + '%';
   byId('mC').style.bottom = (c.C / c.H) * 100 + '%';
@@ -123,13 +124,20 @@ byId('saveBtn').addEventListener('click', () => {
 
   Flood.saveConfig(c);
   SettingsForm.fill(Flood.cfg);
+  graph.update();
   showFormFeedback(fb, 'ok', 'บันทึกการตั้งค่าและซิงก์เกณฑ์ทั้งระบบเรียบร้อยแล้ว');
 });
 
 byId('defaultBtn').addEventListener('click', () => {
-  Flood.saveConfig({ ...Config.defaults });
+  const d = Config.defaults;
+  Flood.saveConfig({ ...d });
   SettingsForm.fill(Flood.cfg);
-  showFormFeedback(byId('formFeedback'), 'ok', 'คืนค่ามาตรฐานตามเล่มรายงาน (H=90, W=10, D=20, C=30 cm) แล้ว');
+  graph.update();
+  showFormFeedback(
+    byId('formFeedback'),
+    'ok',
+    `คืนค่าเริ่มต้นชุดแบบจำลอง (H=${d.H}, W=${d.W}, D=${d.D}, C=${d.C} cm) แล้ว`
+  );
 });
 
 byId('csvBtn').addEventListener('click', () => Flood.exportCSV());
@@ -149,15 +157,15 @@ Flood.start(ok => {
   if (c.mode === 'demo') {
     dot.classList.remove('offline');
     byId('modeTxt').textContent = 'จำลอง (Demo)';
-    byId('globalConnText').textContent = `FloodAlert v4.0 • โหมดจำลอง (H=${c.H}, W=${c.W}, D=${c.D}, C=${c.C} cm)`;
+    byId('globalConnText').textContent = `FloodAlert v4.1 • โหมดจำลอง (H=${c.H}, W=${c.W}, D=${c.D}, C=${c.C} cm)`;
   } else if (ok) {
     dot.classList.remove('offline');
     byId('modeTxt').textContent = 'เชื่อมต่อ ' + c.ip;
-    byId('globalConnText').textContent = `FloodAlert v4.0 • เชื่อมต่อ ESP32 (${c.ip})`;
+    byId('globalConnText').textContent = `FloodAlert v4.1 • เชื่อมต่อ ESP32 (${c.ip})`;
     SettingsForm.fill(c);
   } else {
     dot.classList.add('offline');
     byId('modeTxt').textContent = 'ออฟไลน์ (' + c.ip + ')';
-    byId('globalConnText').textContent = `FloodAlert v4.0 • ไม่สามารถเชื่อมต่อ ${c.ip}`;
+    byId('globalConnText').textContent = `FloodAlert v4.1 • ไม่สามารถเชื่อมต่อ ${c.ip}`;
   }
 });

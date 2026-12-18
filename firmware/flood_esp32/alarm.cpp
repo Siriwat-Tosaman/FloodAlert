@@ -4,7 +4,9 @@
 #include "store.h"
 #include "alarm.h"
 
-static StatusCode latchedBase = ST_NORMAL;
+static StatusCode latchedBase    = ST_NORMAL;
+static StatusCode prevTickStatus = ST_NORMAL;
+static uint32_t   phaseStartMs   = 0;
 
 void alarmInit() {
   pinMode(PIN_LED_G, OUTPUT);
@@ -16,6 +18,7 @@ void alarmInit() {
   digitalWrite(PIN_LED_Y, LOW);
   digitalWrite(PIN_LED_R, LOW);
   digitalWrite(PIN_BUZZER, LOW);
+  phaseStartMs = millis();
 }
 
 void alarmResetLatch() {
@@ -51,20 +54,25 @@ StatusCode alarmEvaluate(float levelCm, float rateCmMin, bool isFault, bool &out
 }
 
 void alarmTick(StatusCode st) {
-  uint32_t t = millis();
+  uint32_t now = millis();
+  if (st != prevTickStatus) {
+    prevTickStatus = st;
+    phaseStartMs   = now; // เริ่มจังหวะไฟและเสียงบี๊บแรกทันทีที่เปลี่ยนสถานะ
+  }
+  uint32_t dt = now - phaseStartMs;
 
   if (st == ST_FAULT) {
-    bool alt = ((t / 500UL) % 2UL) != 0;
+    bool alt = ((dt / 500UL) % 2UL) == 0;
     digitalWrite(PIN_LED_G, LOW);
     digitalWrite(PIN_LED_Y, alt ? HIGH : LOW);
     digitalWrite(PIN_LED_R, alt ? LOW  : HIGH);
-    digitalWrite(PIN_BUZZER, ((t % 3000UL) < 100UL) ? HIGH : LOW);
+    digitalWrite(PIN_BUZZER, ((dt % 3000UL) < 100UL) ? HIGH : LOW);
     return;
   }
 
-  bool critBlink = ((t / 250UL) % 2UL) != 0; // 2 Hz
-  bool slowBeep  = (t % 2000UL) < 200UL;     // 0.2 s ทุก 2.0 s
-  bool fastBeep  = (t % 500UL)  < 200UL;     // 0.2 s ทุก 0.5 s
+  bool critBlink = ((dt / 250UL) % 2UL) == 0; // เริ่มด้วยไฟแดงสว่างทันทีที่เข้าวิกฤต (2 Hz)
+  bool slowBeep  = (dt % 2000UL) < 200UL;     // ดังทันที 0.2 s ทุก 2.0 s
+  bool fastBeep  = (dt % 500UL)  < 200UL;     // ดังทันที 0.2 s ทุก 0.5 s
 
   digitalWrite(PIN_LED_G, (st == ST_NORMAL) ? HIGH : LOW);
   digitalWrite(PIN_LED_Y, (st == ST_WATCH)  ? HIGH : LOW);

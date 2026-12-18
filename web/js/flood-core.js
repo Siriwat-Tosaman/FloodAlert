@@ -217,7 +217,7 @@ const Flood = {
         this.pushHist(this.level);
       }
       if (onTick) onTick(ok);
-      this.pollTimer = setTimeout(runCycle, 2000);
+      this.pollTimer = setTimeout(runCycle, 1000);
     };
     runCycle();
   },

@@ -12,22 +12,20 @@ struct HistPoint {
 };
 
 static HistPoint hist[HIST_SIZE];
-static int       histCount    = 0;
-static int       faultStreak  = 0;
-static float     lastValidLvl = NAN;
-static bool      spikePending = false;
+static int       histCount   = 0;
+static int       faultStreak = 0;
 
 static void clearHistory() {
-  histCount    = 0;
-  lastValidLvl = NAN;
-  spikePending = false;
+  histCount = 0;
 }
 
 static void pushHistory(uint32_t nowMs, float lvl) {
   if (histCount < HIST_SIZE) {
     hist[histCount++] = { nowMs, lvl };
   } else {
-    for (int i = 1; i < HIST_SIZE; ++i) hist[i - 1] = hist[i];
+    for (int i = 1; i < HIST_SIZE; ++i) {
+      hist[i - 1] = hist[i];
+    }
     hist[HIST_SIZE - 1] = { nowMs, lvl };
   }
 }
@@ -43,6 +41,14 @@ static float calcRateCmMin(uint32_t nowMs, float curLvl) {
   return 0.0f;
 }
 
+static void printRaw5(const float r[PING_COUNT]) {
+  Serial.print("RAW5(cm): ");
+  for (int i = 0; i < PING_COUNT; ++i) {
+    if (i > 0) Serial.print(", ");
+    Serial.printf("%.1f", r[i]);
+  }
+}
+
 static void onSettingsUpdated() {
   clearHistory();
   if (liveState.hasReading && isfinite(liveState.distCm)) {
@@ -56,7 +62,7 @@ static void onSettingsUpdated() {
 void setup() {
   Serial.begin(115200);
   delay(200);
-  Serial.println("\n=== FloodAlert ESP32 v4.1.0 (Scale Model 18x18x11 cm) ===");
+  Serial.println("\n=== FloodAlert ESP32 v4.1.0 Fast-Response (0.5s Cycle) ===");
 
   storeLoad();
   Serial.printf("Config: H=%.1f, W=%.1f, D=%.1f, C=%.1f cm (Blind=%.1f cm)\n",
@@ -76,9 +82,8 @@ void loop() {
 
     if (!isfinite(medianDist)) {
       faultStreak++;
-      Serial.printf("RAW5(cm): %.1f, %.1f, %.1f, %.1f, %.1f | INVALID (%d/%d)\n",
-                    raw5[0], raw5, raw5, raw5, raw5,
-                    faultStreak, SENSOR_FAULT_LIMIT);
+      printRaw5(raw5);
+      Serial.printf(" | INVALID (%d/%d)\n", faultStreak, SENSOR_FAULT_LIMIT);
 
       if (faultStreak >= SENSOR_FAULT_LIMIT) {
         bool rapid = false;
@@ -89,14 +94,6 @@ void loop() {
     } else {
       faultStreak = 0;
       float rawLvl = max(0.0f, cfg.H - medianDist);
-
-      if (isfinite(lastValidLvl) && fabsf(rawLvl - lastValidLvl) > LEVEL_STEP_MAX && !spikePending) {
-        spikePending = true;
-        rawLvl = lastValidLvl;
-      } else {
-        spikePending = false;
-        lastValidLvl = rawLvl;
-      }
 
       pushHistory(nowMs, rawLvl);
       float rate = calcRateCmMin(nowMs, rawLvl);
@@ -110,9 +107,9 @@ void loop() {
       liveState.rapid      = rapid;
       liveState.hasReading = true;
 
-      Serial.printf("RAW5(cm): %.1f, %.1f, %.1f, %.1f, %.1f | d=%.1f cm | h=%.1f cm | R=%.1f cm/min | status=%s%s\n",
-                    raw5[0], raw5, raw5, raw5, raw5,
-                    medianDist, rawLvl, rate, statusToStr(st), rapid ? " [RAPID]" : "");
+      printRaw5(raw5);
+      Serial.printf(" | d=%.1f cm | h=%.1f cm | R=%.1f cm/min | status=%s%s\n",
+                    medianDist, rawLvl, rate, statusToStr(st), rapid ? " (RAPID)" : "");
     }
   }
 

@@ -9,6 +9,7 @@
 #define PIN_LED_R   27
 #define PIN_BUZZER  14
 
+constexpr int      PING_N        = 5;
 constexpr float    H_CM          = 30.0f;
 constexpr float    W_CM          = 3.0f;
 constexpr float    D_CM          = 6.0f;
@@ -33,22 +34,39 @@ void IRAM_ATTR onEcho() {
 
 static Status   curStatus   = ST_NORMAL;
 static Status   latchedBase = ST_NORMAL;
-static int      faultCount  = 0;static float    raw5;
+static int      faultCount  = 0;
+static float    raw5[PING_N];
 static int      idx         = 0;
 static bool     burst       = false, waiting = false;
 static uint32_t lastPing    = 0, lastCycle = 0;
 static float    prevLvl     = 0.0f;
 static uint32_t prevMs      = 0;
-static float median5(const float a) {
-  float v; int n = 0;
-  for (int i = 0; i < 5; ++i) if (a[i] >= SENSOR_MIN_CM && a[i] <= SENSOR_MAX_CM) v[n++] = a[i];
+
+static float median5(const float a[PING_N]) {
+  float v[PING_N];
+  int n = 0;
+  for (int i = 0; i < PING_N; ++i) {
+    if (a[i] >= SENSOR_MIN_CM && a[i] <= SENSOR_MAX_CM) v[n++] = a[i];
+  }
   if (n < 3) return NAN;
   for (int i = 1; i < n; ++i) {
-    float k = v[i]; int j = i - 1;
-    while (j >= 0 && v[j] > k) { v[j + 1] = v[j]; --j; }
+    float k = v[i];
+    int j = i - 1;
+    while (j >= 0 && v[j] > k) {
+      v[j + 1] = v[j];
+      --j;
+    }
     v[j + 1] = k;
   }
   return (n % 2 == 1) ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) * 0.5f;
+}
+
+static void printRaw5(const float r[PING_N]) {
+  Serial.print("RAW5: ");
+  for (int i = 0; i < PING_N; ++i) {
+    if (i > 0) Serial.print(", ");
+    Serial.printf("%.1f", r[i]);
+  }
 }
 
 static const char* stName(Status s) {
@@ -101,13 +119,13 @@ void loop() {
     raw5[idx++] = (echoReady && echoEnd >= echoStart) ? ((echoEnd - echoStart) * 0.0343f * 0.5f) : -1.0f;
     waiting = false;
 
-    if (idx >= 5) {
+    if (idx >= PING_N) {
       burst = false;
       float d = median5(raw5);
       if (!isfinite(d)) {
         if (++faultCount >= 3) curStatus = ST_FAULT;
-        Serial.printf("RAW5: %.1f, %.1f, %.1f, %.1f, %.1f -> INVALID (%d/3)\n",
-                      raw5[0], raw5, raw5, raw5, raw5, faultCount);
+        printRaw5(raw5);
+        Serial.printf(" -> INVALID (%d/3)\n", faultCount);
       } else {
         faultCount = 0;
         float h = max(0.0f, H_CM - d);
@@ -123,13 +141,13 @@ void loop() {
         if (rate >= RAPID_CM_MIN && curStatus < ST_CRITICAL) {
           curStatus = static_cast<Status>(static_cast<uint8_t>(curStatus) + 1);
         }
-        Serial.printf("RAW5: %.1f, %.1f, %.1f, %.1f, %.1f | d=%.1f cm | h=%.1f cm | R=%.1f cm/m | %s\n",
-                      raw5[0], raw5, raw5, raw5, raw5, d, h, rate, stName(curStatus));
+        printRaw5(raw5);
+        Serial.printf(" | d=%.1f cm | h=%.1f cm | R=%.1f cm/m | %s\n",
+                      d, h, rate, stName(curStatus));
       }
     }
   }
 
-  // อัปเดตไฟ LED และเสียงบัซเซอร์แบบ Non-blocking
   if (curStatus == ST_FAULT) {
     bool alt = ((now / 500UL) % 2UL) != 0;
     digitalWrite(PIN_LED_G, LOW);
